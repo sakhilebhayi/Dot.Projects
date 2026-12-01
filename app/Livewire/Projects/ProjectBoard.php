@@ -11,6 +11,7 @@ use App\Services\Activity;
 use App\Services\ProjectStatuses;
 use App\Services\ProjectWork;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Livewire\Attributes\Computed;
@@ -84,9 +85,12 @@ class ProjectBoard extends Component
         return $columns;
     }
 
-    public function moveTask(int $taskId, string $newStatus): void
+    public function moveTask(int|string $taskId, string $newStatus): void
     {
         $this->authorize('update', $this->project);
+        // A drop of something that is not a card (text, a link) carries no task id (EA-4, F-04).
+        abort_unless(is_int($taskId) || ctype_digit($taskId), 422, 'Drop a task card on a column.');
+        $taskId = (int) $taskId;
         // Only the board's own columns: anything else from a tampered request is refused
         // before it reaches the database constraint.
         $to = app(ProjectStatuses::class)->resolve($this->project, $newStatus);
@@ -96,19 +100,19 @@ class ProjectBoard extends Component
         abort_unless($task->project_id === $this->project->id, 403);
         app(ProjectWork::class)->assertCanStart($task, $to['category']);
 
-        $from = ['status' => $task->status, 'status_id' => $task->status_id];
-        $task->update(['status' => $to['category'], 'status_id' => $to['id'], 'completed_at' => $to['category'] === 'done' ? ($task->completed_at ?? now()) : null]);
-        if ($from['status'] !== $to['category'] || $from['status_id'] !== $to['id']) {
-            Activity::record('task.moved', $task, ['status' => ['from' => $from['status'], 'to' => $to['category']], 'status_id' => ['from' => $from['status_id'], 'to' => $to['id']]], $this->project);
-        }
-
-        if ($task->milestone_id) {
-            $milestone = $task->milestone;
-
-            if ($milestone && $milestone->syncStatusFromTasks()) {
-                $this->project->closeIfAllMilestonesCompleted();
+        // One transaction for the move, its log line, the milestone and a closure proposal (EA-4, F-03).
+        DB::transaction(function () use ($task, $to) {
+            $from = ['status' => $task->status, 'status_id' => $task->status_id];
+            $task->update(['status' => $to['category'], 'status_id' => $to['id'], 'completed_at' => $to['category'] === 'done' ? ($task->completed_at ?? now()) : null]);
+            if ($from['status'] !== $to['category'] || $from['status_id'] !== $to['id']) {
+                Activity::record('task.moved', $task, ['status' => ['from' => $from['status'], 'to' => $to['category']], 'status_id' => ['from' => $from['status_id'], 'to' => $to['id']]], $this->project);
             }
-        }
+
+            $milestone = $task->milestone_id ? $task->milestone : null;
+            if ($milestone && $milestone->syncStatusFromTasks() && $milestone->status === 'completed') {
+                $this->project->refresh()->closeIfAllMilestonesCompleted();
+            }
+        });
 
         unset($this->tasksByStatus);
     }
@@ -171,7 +175,8 @@ class ProjectBoard extends Component
             Activity::record('task.assigned', $task, ['assignee_id' => ['from' => $from, 'to' => $assignee?->id]], $this->project);
         }
 
-        if ($assignee) {
+        // Nobody is told about a task they gave themselves (as in ProjectWork; EA-4, Q-03).
+        if ($assignee && $assignee->id !== auth()->id() && $from !== $assignee->id) {
             $assignee->notify(new TaskAssignedNotification($task));
         }
 

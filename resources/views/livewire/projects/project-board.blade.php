@@ -78,7 +78,7 @@
                  @if ($canEdit)
                  x-data="{ over: false }" x-bind:class="{ 'is-over': over }"
                  x-on:dragover.prevent="over = true" x-on:dragleave="over = false"
-                 x-on:drop.prevent="over = false; $wire.moveTask($event.dataTransfer.getData('taskId'), '{{ $status }}')"
+                 x-on:drop.prevent="over = false; const id = $event.dataTransfer.getData('taskId'); if (/^\d+$/.test(id)) $wire.moveTask(id, '{{ $status }}')"
                  @endif>
                 <div class="pg-col-head"><span>{{ $label }}@if ($col['id'] !== null && $col['name'] !== (App\Services\ProjectStatuses::CATEGORIES[$col['category']] ?? ''))<small class="pg-col-cat">{{ App\Services\ProjectStatuses::CATEGORIES[$col['category']] }}</small>@endif</span><span>{{ $this->tasksByStatus[$status]->count() }}</span></div>
                 @forelse ($this->tasksByStatus[$status] as $task)

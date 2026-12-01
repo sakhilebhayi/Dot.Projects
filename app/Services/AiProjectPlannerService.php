@@ -16,7 +16,7 @@ class AiProjectPlannerService
     public function __construct()
     {
         $this->apiKey = config('services.anthropic.api_key', '');
-        $this->model = config('services.anthropic.model', 'claude-sonnet-4-6');
+        $this->model = config('services.anthropic.model', 'claude-sonnet-5-5');
     }
 
     public function isConfigured(): bool
@@ -41,13 +41,22 @@ class AiProjectPlannerService
 
         $prompt = $this->buildPrompt($project);
 
-        $response = Http::withToken($this->apiKey)
-            ->timeout(30)
-            ->post('https://api.anthropic.com/v1/messages', [
-                'model' => $this->model,
-                'max_tokens' => 1500,
-                'messages' => [['role' => 'user', 'content' => $prompt]],
-            ]);
+        // The Messages API authenticates with x-api-key and needs anthropic-version; a Bearer token is refused (EA-4, F-02).
+        // A network failure or timeout is an unanswered request, never a 500 after the project was saved.
+        try {
+            $response = Http::withHeaders(['x-api-key' => $this->apiKey, 'anthropic-version' => '2023-06-01'])
+                ->acceptJson()
+                ->timeout(30)
+                ->post('https://api.anthropic.com/v1/messages', [
+                    'model' => $this->model,
+                    'max_tokens' => 1500,
+                    'messages' => [['role' => 'user', 'content' => $prompt]],
+                ]);
+        } catch (\Throwable $e) {
+            Log::error('AiProjectPlanner request failed', ['error' => $e::class]);
+
+            return null;
+        }
 
         if (! $response->successful()) {
             Log::error('AiProjectPlanner API error', ['status' => $response->status()]);
@@ -106,11 +115,38 @@ PROMPT;
         }
 
         $data = json_decode(trim($json ?? ''), true);
-        if (! is_array($data) || ! isset($data['milestones'])) {
+        if (! is_array($data) || ! isset($data['milestones']) || ! is_array($data['milestones'])) {
             return null;
         }
 
-        return $data;
+        return self::normalise($data);
+    }
+
+    /**
+     * Keeps only what can be saved: milestones and tasks with a title, titles cut to the column length, at most 12
+     * milestones of at most 30 tasks (EA-4, F-02). A model's answer is never trusted to fit the schema.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>|null
+     */
+    public static function normalise(array $data): ?array
+    {
+        $text = fn ($v, int $max) => is_string($v) && trim($v) !== '' ? mb_substr(trim($v), 0, $max) : null;
+        $milestones = [];
+        foreach (array_slice($data['milestones'] ?? [], 0, 12) as $ms) {
+            if (! is_array($ms) || ($title = $text($ms['title'] ?? null, 255)) === null) {
+                continue;
+            }
+            $tasks = [];
+            foreach (array_slice(is_array($ms['tasks'] ?? null) ? $ms['tasks'] : [], 0, 30) as $t) {
+                if (is_array($t) && ($taskTitle = $text($t['title'] ?? null, 255)) !== null) {
+                    $tasks[] = ['title' => $taskTitle, 'priority' => is_string($t['priority'] ?? null) ? $t['priority'] : 'medium'];
+                }
+            }
+            $milestones[] = ['title' => $title, 'description' => $text($ms['description'] ?? null, 2000), 'tasks' => $tasks];
+        }
+
+        return $milestones === [] ? null : ['milestones' => $milestones];
     }
 
     /**
