@@ -237,13 +237,13 @@
             @can('delete', $task)
                 <div style="margin-top:12px">
                     @if ($confirmingDelete)
-                        <p class="pg-help" style="margin:0 0 8px">Delete this task, its checklist and its comments? This cannot be undone.</p>
+                        <p class="pg-help pg-confirm-prompt" role="alert">Delete this task, its checklist and its comments? This cannot be undone.</p>
                         <div class="pg-actions">
                             <button type="button" class="pg-btn pg-btn--danger pg-btn--sm" wire:click="delete">Delete task</button>
-                            <button type="button" class="pg-btn pg-btn--ghost pg-btn--sm" wire:click="$set('confirmingDelete', false)">Keep it</button>
+                            <button type="button" class="pg-btn pg-btn--ghost pg-btn--sm" x-data x-init="$nextTick(() => $el.focus())" x-on:click="$dispatch('pg-focus', { id: 'task-delete-open' })" wire:click="$set('confirmingDelete', false)">Keep it</button>
                         </div>
                     @else
-                        <button type="button" class="pg-btn pg-btn--ghost pg-btn--sm" wire:click="$set('confirmingDelete', true)">Delete task</button>
+                        <button type="button" id="task-delete-open" class="pg-btn pg-btn--ghost pg-btn--sm" wire:click="$set('confirmingDelete', true)">Delete task</button>
                     @endif
                 </div>
             @endcan

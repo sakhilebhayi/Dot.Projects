@@ -94,6 +94,40 @@ class BackupPostgresDatabaseTest extends TestCase
         $this->assertSame($this->secret, file_get_contents($this->dir.'/env.txt'), 'the password travels in PGPASSWORD');
     }
 
+    public function test_a_labelled_copy_carries_the_time_so_a_second_deploy_the_same_day_keeps_the_first(): void
+    {
+        $this->fakePgRestore(0);
+        $dump = $this->fakePgDump();
+
+        $this->travelTo(now()->setTime(10, 0, 0));
+        $this->artisan('projects:backup-database', ['--label' => 'deploy', '--pg-dump' => $dump])->assertSuccessful();
+        $this->travelTo(now()->setTime(15, 30, 5));
+        $this->artisan('projects:backup-database', ['--label' => 'Deploy!', '--pg-dump' => $dump])->assertSuccessful();
+
+        $names = array_map('basename', glob($this->dir.'/backups/projects-*.dump') ?: []);
+        sort($names);
+        $day = now()->format('Y-m-d');
+        $this->assertSame(["projects-{$day}-100000-deploy.dump", "projects-{$day}-153005-deploy.dump"], $names);
+    }
+
+    public function test_keep_counts_labelled_and_nightly_copies_together_newest_first(): void
+    {
+        $this->fakePgRestore(0);
+        $backups = $this->dir.'/backups';
+        mkdir($backups);
+        foreach (['2020-01-01.dump', '2020-01-02.dump', '2020-01-02-091500-deploy.dump'] as $f) {
+            touch($backups.'/projects-'.$f);
+        }
+
+        $this->artisan('projects:backup-database', ['--keep' => 2, '--label' => 'deploy', '--pg-dump' => $this->fakePgDump()])->assertSuccessful();
+
+        $names = array_map('basename', glob($backups.'/projects-*.dump') ?: []);
+        $this->assertCount(2, $names);
+        $this->assertContains('projects-2020-01-02-091500-deploy.dump', $names);
+        $this->assertNotContains('projects-2020-01-01.dump', $names);
+        $this->assertNotContains('projects-2020-01-02.dump', $names);
+    }
+
     public function test_a_failing_pg_dump_fails_the_command_scrubs_the_password_and_leaves_no_partial_file(): void
     {
         $this->artisan('projects:backup-database', ['--pg-dump' => $this->fakePgDump('echo "FATAL: auth failed for $PGPASSWORD" >&2; exit 1')])

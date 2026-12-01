@@ -8,8 +8,9 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Receives Content-Security-Policy violation reports while the policy is in report-only mode, so a strict policy can be designed from what the
- * pages actually load instead of guessed. It keeps almost nothing: the directive and the blocked HOST (never the full address, which can carry
+ * Receives Content-Security-Policy violation reports. The policy is ENFORCED (SecurityHeaders; SECURITY_CSP_REPORT_ONLY=true is only the
+ * kill-switch back to report-only), so a report here means the browser blocked something a page tried to load: the signal for fixing
+ * the page or widening the policy on purpose, instead of guessing. It keeps almost nothing: the directive and the blocked HOST (never the full address, which can carry
  * tokens in its query), logged at most once per pair per day. The body is limited and never echoed.
  */
 class CspReportController extends Controller

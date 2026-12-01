@@ -16,13 +16,15 @@ use Throwable;
  * (non-zero, message in the scheduler log) when pg_dump is missing or the dump
  * is bad, because a backup that quietly does nothing is worse than none. The
  * password travels in PGPASSWORD, never on the command line, and is scrubbed
- * from any error text. The copy sits beside the live database server on the
+ * from any error text. Called with --label (the deploy does: --label=deploy) the file is projects-YYYY-MM-DD-HHMMSS-label.dump,
+ * so two deploys on one day keep both copies (EA-8, O-3); the nightly copy keeps the plain dated name. The copy sits beside the live database server on the
  * same host: it covers a bad migration or deletion, not a lost host.
  */
 class BackupPostgresDatabase extends Command
 {
     protected $signature = 'projects:backup-database
-        {--keep=14 : How many dated copies to keep}
+        {--keep=14 : How many copies to keep, newest first, labelled and nightly together}
+        {--label= : A short word (for example "deploy") that puts the time in the file name, so a second copy the same day never replaces the first}
         {--pg-dump=pg_dump : The pg_dump binary to run}';
 
     protected $description = 'Dump the PostgreSQL database to storage/backups with pg_dump, keeping the newest N copies.';
@@ -54,7 +56,8 @@ class BackupPostgresDatabase extends Command
             return self::FAILURE;
         }
 
-        $target = $directory.'/projects-'.now()->format('Y-m-d').'.dump';
+        $label = trim((string) preg_replace('/[^a-z0-9]+/', '-', strtolower((string) $this->option('label'))), '-');
+        $target = $directory.'/projects-'.now()->format($label === '' ? 'Y-m-d' : 'Y-m-d-His').($label === '' ? '' : '-'.$label).'.dump';
         $partial = $target.'.partial';
         @unlink($partial);
 
@@ -128,10 +131,16 @@ class BackupPostgresDatabase extends Command
     private function prune(string $directory, int $keep): void
     {
         $files = glob($directory.'/projects-*.dump') ?: [];
-        rsort($files);
+        // Newest first by the date and time in the name; a plain dated (nightly) name counts as the start of its day.
+        usort($files, fn (string $a, string $b) => strcmp($this->sortKey($b), $this->sortKey($a)));
 
         foreach (array_slice($files, $keep) as $old) {
             @unlink($old);
         }
+    }
+
+    private function sortKey(string $file): string
+    {
+        return preg_match('/projects-(\d{4}-\d{2}-\d{2})(?:-(\d{6}))?/', basename($file), $m) ? $m[1].($m[2] ?? '000000') : '0';
     }
 }

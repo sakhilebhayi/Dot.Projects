@@ -1,0 +1,109 @@
+name: Restore Database
+
+# EA-8 (O-4): the one-command restore for a dump written by `projects:backup-database` (storage/backups/projects-*.dump),
+# so the first restore is not improvised during an incident. Manual only; nothing runs it on a schedule or a push.
+#   gh workflow run restore-db.yml -f dump=projects-2026-12-01-101500-deploy.dump -f target=scratch -f confirm=restore
+#
+# target=scratch (default, safe): restores into the scratch database of the restore drill (DB_RESTORE_DATABASE, default
+#   projects_restore; it must already exist) and compares it with the live tables. Live data is not touched. confirm=restore.
+# target=live: puts the dump over the LIVE database. A fresh copy (label pre-restore) is taken first, the site goes into
+#   maintenance mode, and it comes back up only if the restored data passes projects:verify-restore. A failure leaves the
+#   site DOWN on purpose, with the pre-restore copy named in the log. confirm=restore-live.
+#
+# Both targets finish with `php artisan projects:verify-restore` (every migration applied, row counts, encrypted values
+# decrypt with this APP_KEY): the same verification as the restore drill.
+# Repository secrets are the deploy ones: DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY, DEPLOY_KNOWN_HOSTS (DEPLOY_PATH optional).
+on:
+  workflow_dispatch:
+    inputs:
+      dump:
+        description: 'File name in storage/backups, for example projects-2026-12-01-101500-deploy.dump (no path)'
+        required: true
+      target:
+        description: 'scratch (default: the drill database, live untouched) or live (replaces the live database)'
+        required: false
+        default: scratch
+      confirm:
+        description: 'Type "restore" for target=scratch, or "restore-live" for target=live'
+        required: true
+
+concurrency:
+  group: projects-production-deploy   # never beside a deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  restore:
+    name: Restore ${{ github.event.inputs.dump }} (${{ github.event.inputs.target }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check the inputs
+        env:
+          DUMP: ${{ github.event.inputs.dump }}
+          TARGET: ${{ github.event.inputs.target }}
+          CONFIRM: ${{ github.event.inputs.confirm }}
+        run: |
+          [[ "$DUMP" =~ ^projects-[A-Za-z0-9-]+\.dump$ ]] || { echo "::error::dump must be a file name like projects-2026-12-01.dump (no path)."; exit 1; }
+          case "$TARGET:$CONFIRM" in
+            scratch:restore|live:restore-live) ;;
+            *) echo '::error::target must be scratch with confirm=restore, or live with confirm=restore-live.'; exit 1 ;;
+          esac
+
+      - name: Set up SSH
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "${{ secrets.DEPLOY_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+
+      - name: Restore and verify
+        env:
+          DUMP: ${{ github.event.inputs.dump }}
+          TARGET: ${{ github.event.inputs.target }}
+        run: |
+          APP="${{ secrets.DEPLOY_PATH }}"
+          SSH=(ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}")
+          if [ -z "$APP" ]; then
+            APP="$("${SSH[@]}" SITE="${{ secrets.DEPLOY_HOST }}" 'bash -s' <<'FIND'
+          set -euo pipefail
+          D="$HOME/$SITE"
+          A="$(find "$D" -maxdepth 2 -name artisan -type f -exec dirname {} \; | sort -u)"
+          if [ "$(printf '%s\n' "$A" | grep -c .)" != 1 ]; then
+            echo "expected exactly one Laravel app under the docroot, found: ${A:-none}" >&2
+            exit 1
+          fi
+          printf '%s\n' "$A"
+          FIND
+            )"
+          fi
+          "${SSH[@]}" DEPLOY_PATH="$APP" DUMP="$DUMP" TARGET="$TARGET" 'bash -s' <<'RESTORE'
+          set -euo pipefail
+          cd "$DEPLOY_PATH"
+          PHP=php
+          FILE="storage/backups/$DUMP"
+          [ -f "$FILE" ] || { echo "::error::$FILE does not exist. Available:"; ls -1t storage/backups | head -20; exit 1; }
+          command -v pg_restore > /dev/null || { echo "::error::pg_restore is not installed on the host."; exit 1; }
+          pg_restore --list "$FILE" > /dev/null || { echo "::error::$DUMP cannot be read by pg_restore --list; it is not restorable."; exit 1; }
+          envv() { grep -E "^$1=" .env | tail -1 | cut -d= -f2- | sed -e 's/^"//' -e 's/"$//' -e "s/^'//" -e "s/'$//"; }
+          HOST="$(envv DB_HOST)"; PORT="$(envv DB_PORT)"; USER_="$(envv DB_USERNAME)"; export PGPASSWORD="$(envv DB_PASSWORD)"
+          if [ "$TARGET" = "live" ]; then
+            NAME="$(envv DB_DATABASE)"
+            trap 'echo "::error::The live restore failed AFTER maintenance mode started. The site was left DOWN on purpose. The copy taken just before is the newest projects-*-pre-restore.dump in storage/backups."' ERR
+            $PHP artisan projects:backup-database --label=pre-restore --keep=30
+            $PHP artisan down --retry=30 || true
+            pg_restore --clean --if-exists --no-owner --no-privileges --host="${HOST:-127.0.0.1}" --port="${PORT:-5432}" --username="$USER_" --dbname="$NAME" "$FILE"
+            $PHP artisan projects:verify-restore --connection=pgsql
+            $PHP artisan up
+            trap - ERR
+            echo "== Live database restored from $DUMP and verified; the site is back up."
+          else
+            NAME="$(envv DB_RESTORE_DATABASE)"; NAME="${NAME:-projects_restore}"
+            echo "== Restoring $DUMP into the scratch database $NAME (live untouched)"
+            pg_restore --clean --if-exists --no-owner --no-privileges --host="${HOST:-127.0.0.1}" --port="${PORT:-5432}" --username="$USER_" --dbname="$NAME" "$FILE"
+            $PHP artisan projects:verify-restore --connection=restore --against=pgsql
+            echo "== Scratch restore verified."
+          fi
+          RESTORE

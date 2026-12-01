@@ -81,19 +81,19 @@
                                 <button type="button" class="pg-btn pg-btn--ghost pg-btn--sm pg-btn--icon" wire:click="moveStatus({{ $st['id'] }}, -1)" aria-label="Move {{ $st['name'] }} earlier" @disabled($i === 0)><span class="material-symbols-rounded" aria-hidden="true">arrow_upward</span></button>
                                 <button type="button" class="pg-btn pg-btn--ghost pg-btn--sm pg-btn--icon" wire:click="moveStatus({{ $st['id'] }}, 1)" aria-label="Move {{ $st['name'] }} later" @disabled($i === $workflow->count() - 1)><span class="material-symbols-rounded" aria-hidden="true">arrow_downward</span></button>
                                 <button type="button" class="pg-btn pg-btn--ghost pg-btn--sm" wire:click="renameStatus({{ $st['id'] }})">Rename</button>
-                                <button type="button" class="pg-btn pg-btn--ghost pg-btn--sm" wire:click="removeStatus({{ $st['id'] }})">Remove</button>
+                                <button type="button" id="wf-remove-{{ $st['id'] }}" class="pg-btn pg-btn--ghost pg-btn--sm" wire:click="removeStatus({{ $st['id'] }})">Remove</button>
                             </div>
                         @endif
                     @endif
                     @if ($customWorkflow && $removing === $st['id'])
                         <form wire:submit="confirmRemoveStatus" class="pg-wf-remove">
-                            <label for="wf-to" class="pg-label">{{ ($taskCounts[$st['key']] ?? 0) === 0 ? 'It has no tasks. Remove it?' : 'Move its '.$taskCounts[$st['key']].' '.Str::plural('task', $taskCounts[$st['key']]).' to' }}</label>
+                            <label for="wf-to" class="pg-label" role="alert">{{ ($taskCounts[$st['key']] ?? 0) === 0 ? 'It has no tasks. Remove it?' : 'Move its '.$taskCounts[$st['key']].' '.Str::plural('task', $taskCounts[$st['key']]).' to' }}</label>
                             <div class="pg-wf-edit">
                                 <select id="wf-to" wire:model="moveTo" class="pg-select" @if (($taskCounts[$st['key']] ?? 0) === 0) hidden @endif>
                                     @foreach ($workflow as $other)@continue($other['id'] === $st['id'])<option value="{{ $other['key'] }}">{{ $other['name'] }}</option>@endforeach
                                 </select>
                                 <button type="submit" class="pg-btn pg-btn--danger pg-btn--sm">Remove {{ $st['name'] }}</button>
-                                <button type="button" class="pg-btn pg-btn--ghost pg-btn--sm" wire:click="$set('removing', null)">Cancel</button>
+                                <button type="button" class="pg-btn pg-btn--ghost pg-btn--sm" x-data x-init="$nextTick(() => $el.focus())" x-on:click="$dispatch('pg-focus', { id: 'wf-remove-{{ $st['id'] }}' })" wire:click="$set('removing', null)">Cancel</button>
                             </div>
                         </form>
                     @endif
@@ -157,14 +157,14 @@
                     <p class="pg-help" style="margin:0 0 10px">Archived {{ $project->archived_at->format('j M Y') }}. Everything is kept and read-only.</p>
                     <button type="button" class="pg-btn pg-btn--primary" wire:click="restore">Restore project</button>
                 @elseif ($confirmingArchive)
-                    <p class="pg-help" style="margin:0 0 10px">The project leaves the list and becomes read-only. Nothing is deleted, and it can be restored.</p>
+                    <p class="pg-help" style="margin:0 0 10px" role="alert">The project leaves the list and becomes read-only. Nothing is deleted, and it can be restored.</p>
                     <div class="pg-actions">
                         <button type="button" class="pg-btn pg-btn--danger" wire:click="archive">Archive project</button>
-                        <button type="button" class="pg-btn pg-btn--ghost" wire:click="$set('confirmingArchive', false)">Cancel</button>
+                        <button type="button" class="pg-btn pg-btn--ghost" x-data x-init="$nextTick(() => $el.focus())" x-on:click="$dispatch('pg-focus', { id: 'project-archive-open' })" wire:click="$set('confirmingArchive', false)">Cancel</button>
                     </div>
                 @else
                     <p class="pg-help" style="margin:0 0 10px">For finished or abandoned projects you want to keep but not see.</p>
-                    <button type="button" class="pg-btn pg-btn--secondary" wire:click="$set('confirmingArchive', true)">Archive…</button>
+                    <button type="button" id="project-archive-open" class="pg-btn pg-btn--secondary" wire:click="$set('confirmingArchive', true)">Archive…</button>
                 @endif
             </section>
         @endcan

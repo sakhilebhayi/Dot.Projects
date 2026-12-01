@@ -43,7 +43,7 @@ Route::post('/auth/ecosystem', [EcosystemAuthController::class, 'handle'])
 // the visitor is sent to the normal sign-in page and the token in the URL is never read.
 Route::get('/auth/ecosystem', [EcosystemAuthController::class, 'legacy']);
 
-// Content-Security-Policy violation reports (the policy is report-only). The browser posts these by itself, so there is
+// Content-Security-Policy violation reports (the policy is enforced; a report means something was blocked). The browser posts these by itself, so there is
 // no session, no cookie, no CSRF token and no user; the controller keeps only the directive and the blocked host.
 Route::post('/csp-report', CspReportController::class)
     ->middleware('throttle:60,1,csp-report')
@@ -77,6 +77,7 @@ Route::middleware([
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
 
     Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
+    Route::post('/notifications/read-all', [NotificationController::class, 'markAllRead'])->name('notifications.read-all');
     Route::view('/time', 'time.index')->name('time.index');
     Route::view('/workload', 'workload.index')->name('workload.index');
     Route::view('/portfolio', 'portfolio.index')->name('portfolio.index');

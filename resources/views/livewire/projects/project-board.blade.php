@@ -1,4 +1,6 @@
 <div>
+    {{-- What a move did, for screen readers (EA-8, A-01); focus goes back to the moved card's select by the pg-focus event. --}}
+    <p id="board-announce" class="pg-sr" role="status" aria-live="polite" aria-atomic="true">{{ $announcement }}</p>
     @php($canEdit = auth()->user()->can('update', $project))
     @if ($project->status === 'pending_closure_approval')
         <div class="pg-notice" role="status">

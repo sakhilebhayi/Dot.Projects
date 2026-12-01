@@ -31,6 +31,9 @@ class ProjectBoard extends Component
 
     public ?int $movingTaskId = null;
 
+    /** Said to screen readers after a move (EA-8, A-01). */
+    public string $announcement = '';
+
     public bool $rejectingClosure = false;
 
     public string $closureRejectReason = '';
@@ -117,6 +120,8 @@ class ProjectBoard extends Component
         });
 
         unset($this->tasksByStatus);
+        $this->announcement = 'Moved '.$task->title.' to '.($this->columns->firstWhere('key', $newStatus)['name'] ?? $newStatus);
+        $this->dispatch('pg-focus', id: 'move-'.$task->id);
     }
 
     public function confirmProjectClosure(): void

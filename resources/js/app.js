@@ -46,6 +46,23 @@ const hookBusy = () => window.Livewire.hook('commit', ({ component, respond, fai
 });
 if (window.Livewire) hookBusy(); else document.addEventListener('livewire:init', hookBusy);
 
+// Focus handoff (EA-8, A-01/A-04): a view or the server says `pg-focus` with an element id (Alpine $dispatch, or Livewire's
+// $this->dispatch) and focus goes there once it exists. A confirm that swaps a button for a prompt would otherwise drop
+// focus to the page; the moved card's select would lose it when the board re-renders. Gives up after about 2 seconds.
+const focusWhenThere = (id) => {
+    let tries = 0;
+    const go = () => {
+        const el = id ? document.getElementById(id) : null;
+        if (el && !el.disabled) {
+            el.focus();
+            if (document.activeElement === el && tries > 1) return;
+        }
+        if (++tries < 40) setTimeout(go, 50);
+    };
+    requestAnimationFrame(go);
+};
+window.addEventListener('pg-focus', (event) => focusWhenThere(event.detail?.id));
+
 // The notification bell (a Livewire component around dot-ui's panel bell): a re-render (mark as read) rewrites the panel's
 // attributes, which would close it under the person's finger. Remember that it is open and put the open attributes back.
 let bellOpen = false;

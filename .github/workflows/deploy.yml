@@ -247,7 +247,7 @@ jobs:
             git merge-base --is-ancestor "$SHA" origin/main || { echo "::error::$SHA is not on main; refusing to deploy it."; exit 1; }
             # A database copy before anything changes (EA-7, O-02): a migration can be undone from it. A failure stops
             # the deploy here, before maintenance mode, with the site still serving the previous release.
-            $PHP artisan projects:backup-database --keep=14
+            $PHP artisan projects:backup-database --label=deploy --keep=14   # the time is in the name (EA-8, O-3): a second deploy the same day cannot replace this copy
             $PHP artisan down --retry=30 || true
             git reset --hard "$SHA"
             [ "$(git rev-parse HEAD)" = "$SHA" ] || { echo "::error::HEAD is not $SHA after the reset."; exit 1; }

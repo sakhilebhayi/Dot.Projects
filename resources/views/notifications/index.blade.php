@@ -8,23 +8,30 @@
                 <h1 class="pg-title">Notifications</h1>
                 <p class="pg-finding">{{ $notifications->total() ? ($unread ? $unread.' unread on this page. ' : 'All read. ') : '' }}Milestones coming due, comments on your projects and tasks given to you.</p>
             </div>
+            @if ($unread)
+                <form method="POST" action="{{ route('notifications.read-all') }}">
+                    @csrf
+                    <button type="submit" class="pg-btn pg-btn--secondary">Mark all read</button>
+                </form>
+            @endif
         </div>
+        @if (session('status'))<p class="pg-help" role="status">{{ session('status') }}</p>@endif
         <div class="pg-card">
             @forelse ($notifications as $notification)
-                <a href="{{ \App\Livewire\NotificationBell::isOwnUrl((string) ($notification->data['url'] ?? '')) ? $notification->data['url'] : route('dashboard') }}" class="pg-row" style="text-decoration:none">
+                <a href="{{ \App\Livewire\NotificationBell::isOwnUrl((string) ($notification->data['url'] ?? '')) ? $notification->data['url'] : route('dashboard') }}" class="pg-row pg-notif-row">
                     <div>
-                        <span style="font-weight:{{ $notification->read_at ? 400 : 600 }}">{{ $notification->data['title'] ?? 'Notification' }}</span>
+                        <span class="{{ $notification->read_at ? 'pg-notif-read' : 'pg-notif-unread' }}">{{ $notification->data['title'] ?? 'Notification' }}</span>
                         <div class="pg-sub">{{ $notification->data['message'] ?? '' }}</div>
                     </div>
-                    <span class="pg-sub" style="text-align:right">
+                    <span class="pg-sub pg-notif-when">
                         <time datetime="{{ $notification->created_at->toIso8601String() }}">{{ $notification->created_at->diffForHumans() }}</time>
-                        @unless ($notification->read_at)<span class="pg-pill" style="margin-left:6px">Unread</span>@endunless
+                        @unless ($notification->read_at)<span class="pg-pill pg-notif-pill">Unread</span>@endunless
                     </span>
                 </a>
             @empty
                 <p class="pg-empty">Nothing yet. Milestone reminders, comments on your projects and tasks given to you appear here.</p>
             @endforelse
         </div>
-        @if ($notifications->hasPages())<div style="margin-top:16px">{{ $notifications->links() }}</div>@endif
+        @if ($notifications->hasPages())<div class="pg-notif-pages">{{ $notifications->links() }}</div>@endif
     </div>
 </x-app-layout>
