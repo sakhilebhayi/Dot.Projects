@@ -8,6 +8,7 @@ use App\Services\ProjectPeople;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 /**
@@ -16,6 +17,7 @@ use Livewire\Component;
  */
 class PeoplePanel extends Component
 {
+    #[Locked]
     public Project $project;
 
     public string $visibility = 'team';

@@ -248,7 +248,8 @@ final class Reporting
             $q->whereIn('id', $filters['projects']);
         }
 
-        return $q->get();
+        // The business is already in hand: every project reads it (permission checks, money) without a query each.
+        return $q->get()->each(fn (Project $p) => $p->setRelation('team', $team));
     }
 
     /**
@@ -546,8 +547,11 @@ final class Reporting
         $links = [];
         $today = Carbon::today();
         [$start, $end] = [$from->copy()->startOfDay(), $to->copy()->endOfDay()];
+        // One query for every project's tasks, not one per project (EA-8a, M4).
+        $byProject = ProjectTask::query()->whereIn('project_id', $projects->pluck('id'))->with('predecessors:id,project_id,status')
+            ->get(['id', 'project_id', 'status', 'due_date', 'completed_at', 'created_at', 'estimate_minutes'])->groupBy('project_id');
         foreach ($projects as $p) {
-            $tasks = $p->tasks()->with('predecessors:id,project_id,status')->get(['id', 'project_id', 'status', 'due_date', 'completed_at', 'created_at', 'estimate_minutes']);
+            $tasks = $byProject->get($p->id, new Collection);
             $done = $tasks->where('status', 'done');
             $timed = $done->filter(fn (ProjectTask $t) => $t->due_date !== null && $t->completed_at !== null);
             $rows[] = [
@@ -613,12 +617,13 @@ final class Reporting
         $rows = [];
         $links = [];
         $totalsOnly = 0;
+        $byProject = $report->entriesForProjects($projects, $from, $to);
         foreach ($projects as $p) {
-            $all = $report->entries($p, $from, $to, false);
+            $all = $byProject[$p->id]['all'] ?? new Collection;
             if ($all->isEmpty()) {
                 continue;
             }
-            $approved = $report->entries($p, $from, $to, true);
+            $approved = $byProject[$p->id]['approved'];
             $row = fn (string $person, Collection $e, Collection $ok) => [
                 'project' => $p->name, 'person' => $person, 'hours' => (int) $e->sum('minutes'), 'billable' => (int) $e->where('billable', true)->sum('minutes'),
                 'approved' => (int) $ok->sum('minutes'), 'entries' => $e->count(),

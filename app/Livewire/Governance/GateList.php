@@ -9,6 +9,7 @@ use App\Services\Gates;
 use Illuminate\Support\Collection;
 use Illuminate\View\View;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 /**
@@ -19,6 +20,7 @@ use Livewire\Component;
  */
 class GateList extends Component
 {
+    #[Locked]
     public Project $project;
 
     public string $template = 'execute';

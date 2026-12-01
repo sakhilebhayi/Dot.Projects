@@ -10,6 +10,7 @@ use App\Models\Timesheet;
 use App\Models\User;
 use App\Notifications\GovernanceNotification;
 use App\Support\Duration;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -78,16 +79,21 @@ final class TimeTracking
         $task = $this->task($project, $taskId);
         $this->assertWeekOpen($by, $project->team, Carbon::today());
 
-        return DB::transaction(function () use ($by, $project, $task, $note, $billable) {
-            $running = $this->running($by);
-            if ($running !== null) {
-                $this->stop($by);
-            }
-            $e = new TimeEntry(['project_id' => $project->id, 'task_id' => $task?->id, 'work_date' => Carbon::today(), 'minutes' => null, 'note' => $this->note($note), 'billable' => $billable]);
-            $e->forceFill(['team_id' => $project->team_id, 'user_id' => $by->id, 'running_since' => Carbon::now()])->save();
+        try {
+            return DB::transaction(function () use ($by, $project, $task, $note, $billable) {
+                $running = $this->running($by);
+                if ($running !== null) {
+                    $this->stop($by);
+                }
+                $e = new TimeEntry(['project_id' => $project->id, 'task_id' => $task?->id, 'work_date' => Carbon::today(), 'minutes' => null, 'note' => $this->note($note), 'billable' => $billable]);
+                $e->forceFill(['team_id' => $project->team_id, 'user_id' => $by->id, 'running_since' => Carbon::now()])->save();
 
-            return $e;
-        });
+                return $e;
+            });
+        } catch (UniqueConstraintViolationException $violation) {
+            // Another request started this person's clock at the same moment; the database allows one, so that one stands.
+            return $this->running($by) ?? throw $violation;
+        }
     }
 
     /** Stops the running timer, rounding up to the minute and never beyond a day. */
@@ -97,7 +103,9 @@ final class TimeTracking
         if ($e === null) {
             return null;
         }
-        $e->forceFill(['minutes' => min(self::MAX_MINUTES, $e->elapsed()), 'running_since' => null])->save();
+        // Time logged on the day since the timer started counts too: the day still holds at most 24 hours (EA-8, L8).
+        $others = (int) TimeEntry::query()->where('team_id', $e->team_id)->where('user_id', $by->id)->whereDate('work_date', $e->work_date->toDateString())->whereKeyNot($e->id)->sum('minutes');
+        $e->forceFill(['minutes' => max(0, min(self::MAX_MINUTES - $others, $e->elapsed())), 'running_since' => null])->save();
 
         return $e;
     }

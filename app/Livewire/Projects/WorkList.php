@@ -97,7 +97,7 @@ class WorkList extends Component
             })
             ->when($this->who !== '', fn ($q) => $this->who === 'none' ? $q->whereNull('assignee_id') : $q->where('assignee_id', (int) $this->who))
             ->when($this->lateOnly, fn ($q) => $q->where('status', '!=', 'done')->whereNotNull('due_date')->whereDate('due_date', '<', $today))
-            ->when(trim($this->search) !== '', fn ($q) => $q->where('title', 'like', '%'.trim($this->search).'%'))
+            ->when(trim($this->search) !== '', fn ($q) => $q->whereRaw("lower(title) like ? escape '\\'", ['%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], mb_strtolower(trim($this->search))).'%']))
             ->orderByRaw('due_date is null')->orderBy('due_date')->orderBy('sort_order')
             ->get();
     }

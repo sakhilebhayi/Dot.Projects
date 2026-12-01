@@ -9,6 +9,7 @@ use App\Services\ProjectCalendar;
 use App\Services\ProjectWork;
 use Illuminate\Support\Carbon;
 use Illuminate\View\View;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 /**
@@ -20,6 +21,7 @@ class CalendarView extends Component
 {
     use MonthCalendar;
 
+    #[Locked]
     public Project $project;
 
     public function mount(Project $project): void

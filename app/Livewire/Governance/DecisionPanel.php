@@ -7,6 +7,7 @@ use App\Models\ProjectDecision;
 use App\Services\ActivityFeed;
 use App\Services\ChangeControl;
 use Illuminate\View\View;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 /**
@@ -15,8 +16,10 @@ use Livewire\Component;
  */
 class DecisionPanel extends Component
 {
+    #[Locked]
     public Project $project;
 
+    #[Locked]
     public ProjectDecision $decision;
 
     public string $title = '';

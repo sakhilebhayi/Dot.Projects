@@ -8,6 +8,7 @@ use App\Services\Governance;
 use Illuminate\Support\Collection;
 use Illuminate\View\View;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
@@ -20,6 +21,7 @@ use Livewire\Component;
  */
 class IssueLog extends Component
 {
+    #[Locked]
     public Project $project;
 
     #[Url(as: 'show', except: 'open')]

@@ -95,7 +95,7 @@ final class ProjectTemplates
         $due = $data['due'] ?? (isset($s['days']) ? $start->copy()->addDays((int) $s['days']) : null);
         $methodology = $data['methodology'] ?? $template['methodology'];
 
-        return DB::transaction(function () use ($team, $by, $template, $s, $start, $due, $methodology, $data) {
+        return ProjectFacts::suspended(fn () => DB::transaction(function () use ($team, $by, $template, $s, $start, $due, $methodology, $data) {
             $project = Project::create([
                 'team_id' => $team->id, 'owner_id' => $by->id, 'name' => $data['name'], 'description' => $data['description'] ?? null,
                 'status' => 'planning', 'visibility' => $data['visibility'] ?? 'team', 'start_date' => $start, 'due_date' => $due,
@@ -106,7 +106,7 @@ final class ProjectTemplates
             $template['model']?->increment('uses');
 
             return $project;
-        });
+        }));
     }
 
     /** @param array<string, mixed> $s a cleaned structure */

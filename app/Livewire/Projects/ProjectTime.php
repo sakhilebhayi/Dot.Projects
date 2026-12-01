@@ -5,6 +5,7 @@ namespace App\Livewire\Projects;
 use App\Models\Project;
 use App\Services\TimeReport;
 use Illuminate\View\View;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
@@ -14,6 +15,7 @@ use Livewire\Component;
  */
 class ProjectTime extends Component
 {
+    #[Locked]
     public Project $project;
 
     #[Url(as: 'period', except: 'this_month')]

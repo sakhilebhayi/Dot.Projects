@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 /**
@@ -22,6 +23,7 @@ class ProjectSettings extends Component
 {
     public const EDITABLE_STATUSES = ['planning' => 'Planning', 'active' => 'Active', 'on_hold' => 'On hold'];
 
+    #[Locked]
     public Project $project;
 
     public string $name = '';

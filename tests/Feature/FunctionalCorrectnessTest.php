@@ -48,7 +48,9 @@ class FunctionalCorrectnessTest extends TestCase
     public function test_closing_twice_closes_once(): void
     {
         Event::fake([ProjectClosed::class]);
-        ['project' => $project] = $this->oneTaskLeft();
+        ['project' => $project, 'task' => $task] = $this->oneTaskLeft();
+        $task->forceFill(['status' => 'done'])->save();
+        $project->milestones()->update(['status' => 'completed']);
         $project->forceFill(['status' => 'pending_closure_approval'])->save();
         $a = Project::query()->find($project->id);
         $b = Project::query()->find($project->id);

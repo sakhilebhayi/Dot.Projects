@@ -11,6 +11,7 @@ use App\Services\TimeTracking;
 use App\Support\Duration;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Livewire\Attributes\Computed;
@@ -77,7 +78,20 @@ class MyWeek extends Component
     #[Computed]
     public function projects(): Collection
     {
-        return Project::query()->whereNull('archived_at')->orderBy('name')->get()->filter(fn (Project $p) => $p->canBeChangedBy(auth()->user()))->values();
+        // The rule is Project::canBeChangedBy(), worked out once for the business and with the person's roles on
+        // private projects read in one query, not asked of every project (EA-8a, M11).
+        $user = auth()->user();
+        $team = $user->currentTeam;
+        $projects = Project::query()->whereNull('archived_at')->orderBy('name')->get();
+        if ($team === null || $projects->isEmpty() || ! $user->belongsToTeam($team) || ! $user->hasTeamPermission($team, 'update')) {
+            return $projects->take(0)->values();
+        }
+        $owns = $user->ownsTeam($team);
+        $roles = DB::table('project_members')->where('user_id', auth()->id())->whereIn('project_id', $projects->filter(fn (Project $p) => $p->isPrivate())->pluck('id'))->pluck('role', 'project_id');
+
+        return $projects->filter(fn (Project $p) => (int) $p->team_id === (int) $team->getKey()
+            && (! $p->isPrivate() || $owns || (int) $p->owner_id === (int) auth()->id() || in_array($roles[(int) $p->getKey()] ?? null, ['manager', 'member'], true)))
+            ->each(fn (Project $p) => $p->setRelation('team', $team))->values();
     }
 
     #[Computed]

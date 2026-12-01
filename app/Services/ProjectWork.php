@@ -14,6 +14,7 @@ use App\Models\SavedView;
 use App\Models\User;
 use App\Notifications\GovernanceNotification;
 use App\Notifications\TaskAssignedNotification;
+use App\Support\ProjectNumbers;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
@@ -92,7 +93,7 @@ final class ProjectWork
                 $project->refresh()->closeIfAllMilestonesCompleted();
             }
             if (in_array('assignee_id', $dirty, true) && $task->assignee_id && $task->assignee_id !== $by->id) {
-                $task->assignee?->notify(new TaskAssignedNotification($task));
+                $project->tell($task->assignee, new TaskAssignedNotification($task));
             }
 
             return $task;
@@ -171,7 +172,10 @@ final class ProjectWork
         DB::transaction(function () use ($milestone) {
             Activity::record('milestone.deleted', $milestone, [], $milestone->project);
             ProjectTask::query()->where('milestone_id', $milestone->id)->update(['milestone_id' => null]);
+            $project = $milestone->project;
             $milestone->delete();
+            // Removing the last incomplete milestone leaves every remaining one complete: propose closing.
+            $project->refresh()->closeIfAllMilestonesCompleted();
         });
     }
 
@@ -229,7 +233,7 @@ final class ProjectWork
      */
     public function duplicate(Project $source, User $by, string $name): Project
     {
-        return DB::transaction(function () use ($source, $by, $name) {
+        return ProjectFacts::suspended(fn () => DB::transaction(function () use ($source, $by, $name) {
             $copy = Project::create([
                 'team_id' => $source->team_id, 'owner_id' => $by->id, 'name' => $name,
                 'description' => $source->description, 'status' => 'planning',
@@ -280,7 +284,7 @@ final class ProjectWork
             Activity::record('project.duplicated', $source, ['copy' => $copy->id]);
 
             return $copy;
-        });
+        }));
     }
 
     /** Statuses that mean work has started; a blocked task cannot move into them. */
@@ -351,7 +355,7 @@ final class ProjectWork
             ->reject(fn (User $u) => $u->id === $by->id);
         foreach ($people as $person) {
             $where = $successor->projectSeenBy($person) === null ? 'another project' : '“'.$successor->project->name.'”';
-            $person->notify(new GovernanceNotification('dependency_external', 'Other work now waits on yours', $by->name.' made a task in '.$where.' wait for “'.$predecessor->title.'” on “'.$there->name.'”. A delay there now holds it up.', $there->id, route('projects.tasks.show', [$there->id, $predecessor->id])));
+            $there->tell($person, new GovernanceNotification('dependency_external', 'Other work now waits on yours', $by->name.' made a task in '.$where.' wait for “'.$predecessor->title.'” on “'.$there->name.'”. A delay there now holds it up.', $there->id, route('projects.tasks.show', [$there->id, $predecessor->id])));
         }
     }
 
@@ -468,7 +472,7 @@ final class ProjectWork
         return DB::transaction(function () use ($project, $by, $note) {
             $baseline = Baseline::create([
                 'project_id' => $project->id,
-                'number' => (int) Baseline::query()->where('project_id', $project->id)->max('number') + 1,
+                'number' => ProjectNumbers::next(Baseline::class, (int) $project->id),
                 'note' => $note !== null && trim($note) !== '' ? trim($note) : null,
                 'created_by' => $by->id,
             ]);

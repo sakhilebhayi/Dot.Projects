@@ -89,7 +89,7 @@ final class ChangeControl
         $change->forceFill(['status' => 'submitted', 'approver_id' => $approver->id, 'submitted_at' => Carbon::now()])->save();
         Activity::record('change.submitted', $change, ['approver_id' => $approver->id], $change->project);
         if ($approver->id !== $by->id) {
-            $approver->notify(new GovernanceNotification('change_submitted', 'A change waits for your approval', $by->name.' asks you to approve '.$change->ref().' "'.$change->title.'" on "'.$change->project->name.'".', $change->project_id, $this->url($change)));
+            $change->project->tell($approver, new GovernanceNotification('change_submitted', 'A change waits for your approval', $by->name.' asks you to approve '.$change->ref().' "'.$change->title.'" on "'.$change->project->name.'".', $change->project_id, $this->url($change)));
         }
     }
 
@@ -128,7 +128,7 @@ final class ChangeControl
         });
 
         if ($change->requested_by && $change->requested_by !== $by->id) {
-            $change->requester?->notify(new GovernanceNotification($approve ? 'change_approved' : 'change_rejected', 'Change '.($approve ? 'approved' : 'rejected'), $by->name.($approve ? ' approved ' : ' rejected ').$change->ref().' "'.$change->title.'".', $change->project_id, $this->url($change)));
+            $change->requester !== null && $change->project->tell($change->requester, new GovernanceNotification($approve ? 'change_approved' : 'change_rejected', 'Change '.($approve ? 'approved' : 'rejected'), $by->name.($approve ? ' approved ' : ' rejected ').$change->ref().' "'.$change->title.'".', $change->project_id, $this->url($change)));
         }
     }
 
@@ -180,7 +180,7 @@ final class ChangeControl
                 + ($decidedAlready ? ['decided_by' => $by->id, 'decided_on' => Carbon::today()] : []))->save();
             Activity::record($decidedAlready ? 'decision.recorded' : 'decision.proposed', $d, [], $project);
             if (! $decidedAlready && $d->owner_id && $d->owner_id !== $by->id) {
-                $d->owner?->notify(new GovernanceNotification('decision_owned', 'A decision is yours to make', $by->name.' asks you to decide '.$d->ref().' "'.$d->title.'"'.($d->decide_by ? ' by '.$d->decide_by->format('j M') : '').'.', $project->id, route('projects.decisions.show', [$project, $d])));
+                $d->owner !== null && $project->tell($d->owner, new GovernanceNotification('decision_owned', 'A decision is yours to make', $by->name.' asks you to decide '.$d->ref().' "'.$d->title.'"'.($d->decide_by ? ' by '.$d->decide_by->format('j M') : '').'.', $project->id, route('projects.decisions.show', [$project, $d])));
             }
 
             return $d;

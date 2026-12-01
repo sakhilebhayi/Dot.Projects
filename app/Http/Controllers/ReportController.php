@@ -23,11 +23,17 @@ class ReportController extends Controller
     {
         abort_unless(isset(ReportExport::FORMATS[$format]), 404);
         $type = (string) $request->query('type');
+        // Query strings can carry arrays where a value is expected (sort[]=x, filters[from][]=x): only strings reach the report.
+        $filters = array_filter((array) $request->query('filters', []), fn ($v, $k) => $k === 'projects' ? is_array($v) : is_string($v), ARRAY_FILTER_USE_BOTH);
+        if (isset($filters['projects'])) {
+            $filters['projects'] = array_values(array_filter($filters['projects'], 'is_string'));
+        }
+        $sort = $request->query('sort');
         try {
             $config = Reporting::normalise($type, [
-                'filters' => (array) $request->query('filters', []),
-                'columns' => (array) $request->query('columns', []) ?: null,
-                'sort' => $request->query('sort'),
+                'filters' => $filters,
+                'columns' => array_values(array_filter((array) $request->query('columns', []), 'is_string')) ?: null,
+                'sort' => is_string($sort) ? $sort : null,
                 'desc' => $request->boolean('desc'),
             ]);
         } catch (ValidationException) {

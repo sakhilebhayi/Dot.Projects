@@ -18,7 +18,7 @@
         @if (session('status'))<p class="pg-help" role="status">{{ session('status') }}</p>@endif
         <div class="pg-card">
             @forelse ($notifications as $notification)
-                <a href="{{ $notification->data['url'] ?? route('dashboard') }}" class="pg-row pg-notif-row">
+                <a href="{{ \App\Livewire\NotificationBell::isOwnUrl((string) ($notification->data['url'] ?? '')) ? $notification->data['url'] : route('dashboard') }}" class="pg-row pg-notif-row">
                     <div>
                         <span class="{{ $notification->read_at ? 'pg-notif-read' : 'pg-notif-unread' }}">{{ $notification->data['title'] ?? 'Notification' }}</span>
                         <div class="pg-sub">{{ $notification->data['message'] ?? '' }}</div>

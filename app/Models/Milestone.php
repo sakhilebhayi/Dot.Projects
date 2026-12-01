@@ -63,11 +63,9 @@ class Milestone extends Model
     {
         $statuses = $this->tasks()->pluck('status');
 
-        if ($statuses->isEmpty()) {
-            return false;
-        }
-
         $newStatus = match (true) {
+            // Its last task was removed: nothing left to be complete (a milestone with no tasks stays pending).
+            $statuses->isEmpty() => 'pending',
             $statuses->every(fn ($status) => $status === 'done') => 'completed',
             $statuses->contains(fn ($status) => $status !== 'backlog') => 'in_progress',
             default => 'pending',
@@ -84,6 +82,10 @@ class Milestone extends Model
 
         if ($newStatus === 'completed' && ! $wasCompleted) {
             MilestoneReached::dispatch($this);
+        }
+        // Work reopened under a pending closure: the proposal to close no longer holds.
+        if ($wasCompleted && $newStatus !== 'completed') {
+            Project::withoutTeamScope(fn () => $this->project()->first())?->revertPendingClosure();
         }
 
         return true;

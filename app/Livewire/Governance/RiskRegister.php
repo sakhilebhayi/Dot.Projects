@@ -9,6 +9,7 @@ use App\Services\RiskMatrix;
 use Illuminate\Support\Collection;
 use Illuminate\View\View;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
@@ -23,6 +24,7 @@ use Livewire\Component;
  */
 class RiskRegister extends Component
 {
+    #[Locked]
     public Project $project;
 
     #[Url(as: 'show', except: 'live')]

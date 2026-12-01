@@ -234,6 +234,12 @@ final class CostLedger
 
     private function writeRevision(BudgetLine $line, User $by, int $toCents, string $reason, ?int $changeId): void
     {
+        // The line's row is locked and its amount read again, so two revisions at once queue up and the second
+        // records the first's amount as its "from" (EA-8a, L1). Callers run inside a transaction.
+        $current = DB::table('budget_lines')->where('id', $line->id)->lockForUpdate()->value('budget_cents');
+        if ($current !== null) {
+            $line->setAttribute('budget_cents', (int) $current);
+        }
         $r = new BudgetRevision(['from_cents' => $line->budget_cents, 'to_cents' => $toCents, 'reason' => mb_substr($reason, 0, 500), 'change_id' => $changeId]);
         $r->forceFill(['budget_line_id' => $line->id, 'created_by' => $by->id])->save();
         $line->forceFill(['budget_cents' => $toCents])->save();

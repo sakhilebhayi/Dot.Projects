@@ -13,6 +13,7 @@ use App\Support\Money;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
@@ -23,6 +24,7 @@ use Livewire\Component;
  */
 class ProjectMoney extends Component
 {
+    #[Locked]
     public Project $project;
 
     #[Url(as: 'line', except: '')]

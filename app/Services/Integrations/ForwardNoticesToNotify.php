@@ -43,7 +43,7 @@ final class ForwardNoticesToNotify
         // Business-level notices (timesheets) name their business instead of a project.
         $teamId = $project !== null ? $project->team_id : ($notice['team_id'] ?? null);
         $team = $teamId !== null ? Team::query()->find($teamId) : null;
-        if ($id === '' || $team === null || ! filled($team->infodot_team_uuid) || ! filled($recipient->email) || ! $recipient->belongsToTeam($team)) {
+        if ($id === '' || $team === null || ! filled($team->infodot_team_uuid) || ! filled($recipient->email) || ! $recipient->belongsToTeam($team) || ($project !== null && ! $project->canBeSeenBy($recipient))) {
             return;
         }
         $type = preg_replace('/[^a-z0-9_]/', '', strtolower((string) ($notice['type'] ?? 'update'))) ?: 'update';
@@ -56,12 +56,20 @@ final class ForwardNoticesToNotify
             // person's InfoDot uuid lets Notify confirm that with InfoDot even when they have never opened Notify.
             'recipient' => array_filter(['email' => $recipient->email, 'user_uuid' => $recipient->infodot_user_uuid ?: null]),
             'data' => [
-                'business_name' => (string) $team->name,
-                'project_name' => $project !== null ? (string) $project->name : 'Time and timesheets',
-                'title' => (string) ($notice['title'] ?? 'Update'),
+                'business_name' => self::clean((string) $team->name),
+                'project_name' => self::clean($project !== null ? (string) $project->name : 'Time and timesheets'),
+                'title' => self::clean((string) ($notice['title'] ?? 'Update')),
                 'url' => preg_replace('#^http://#i', 'https://', (string) ($notice['url'] ?? ($project !== null ? route('projects.show', $project) : route('time.index')))) ?? '',
             ],
             'idempotency_key' => $name.':'.$id,
         ]);
+    }
+
+    /** Names and titles go to another service: no control characters, at most 120 characters (EA-8, N-03). */
+    public static function clean(string $text): string
+    {
+        $text = trim(preg_replace('/[\p{Cc}\p{Cf}]+/u', ' ', $text) ?? '');
+
+        return mb_strimwidth($text, 0, 120, '…');
     }
 }
