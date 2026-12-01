@@ -30,7 +30,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: shivammathur/setup-php@93fbc5ee89644d72bb61ccd84ad91936680f8dc8 # v2.35.0, pinned: third-party
+      - uses: shivammathur/setup-php@34a5396826718e0013f08e3e639d1c315d5f6b23 # v2.35.0, pinned: third-party
         with:
           php-version: '8.4'
           tools: composer:v2
@@ -100,7 +100,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - uses: shivammathur/setup-php@93fbc5ee89644d72bb61ccd84ad91936680f8dc8 # v2.35.0, pinned: third-party
+      - uses: shivammathur/setup-php@34a5396826718e0013f08e3e639d1c315d5f6b23 # v2.35.0, pinned: third-party
         with:
           php-version: '8.4'
           tools: composer:v2
@@ -119,7 +119,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - uses: shivammathur/setup-php@93fbc5ee89644d72bb61ccd84ad91936680f8dc8 # v2.35.0, pinned: third-party
+      - uses: shivammathur/setup-php@34a5396826718e0013f08e3e639d1c315d5f6b23 # v2.35.0, pinned: third-party
         with:
           php-version: '8.4'
           tools: composer:v2
@@ -144,7 +144,7 @@ jobs:
           --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
-      - uses: shivammathur/setup-php@93fbc5ee89644d72bb61ccd84ad91936680f8dc8 # v2.35.0, pinned: third-party
+      - uses: shivammathur/setup-php@34a5396826718e0013f08e3e639d1c315d5f6b23 # v2.35.0, pinned: third-party
         with:
           php-version: '8.4'
           tools: composer:v2
@@ -166,7 +166,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: shivammathur/setup-php@93fbc5ee89644d72bb61ccd84ad91936680f8dc8 # v2.35.0, pinned: third-party
+      - uses: shivammathur/setup-php@34a5396826718e0013f08e3e639d1c315d5f6b23 # v2.35.0, pinned: third-party
         with:
           php-version: '8.4'
           tools: composer:v2
