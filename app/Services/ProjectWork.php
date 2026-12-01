@@ -82,8 +82,14 @@ final class ProjectWork
                 Activity::record('task.updated', $task, $changes, $project);
             }
 
+            $completed = false;
             foreach (array_unique(array_filter([$oldMilestone, $task->milestone_id])) as $mid) {
-                Milestone::query()->find($mid)?->syncStatusFromTasks();
+                $m = Milestone::query()->find($mid);
+                $completed = ($m?->syncStatusFromTasks() && $m->status === 'completed') || $completed;
+            }
+            // Finishing the last milestone proposes closing the project from every path, not only the board (EA-4, F-01).
+            if ($completed) {
+                $project->refresh()->closeIfAllMilestonesCompleted();
             }
             if (in_array('assignee_id', $dirty, true) && $task->assignee_id && $task->assignee_id !== $by->id) {
                 $task->assignee?->notify(new TaskAssignedNotification($task));
@@ -101,8 +107,8 @@ final class ProjectWork
             Activity::record('task.deleted', $task, [], $project);
             ProjectComment::query()->where('commentable_type', $task->getMorphClass())->where('commentable_id', $task->id)->delete();
             $task->delete();
-            if ($milestone) {
-                Milestone::query()->find($milestone)?->syncStatusFromTasks();
+            if ($milestone && ($m = Milestone::query()->find($milestone)) !== null && $m->syncStatusFromTasks() && $m->status === 'completed') {
+                $project->refresh()->closeIfAllMilestonesCompleted();
             }
         });
     }

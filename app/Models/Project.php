@@ -249,6 +249,24 @@ class Project extends Model
      * so a task move that finishes the last milestone can also propose
      * closing the project in the same request.
      */
+    /**
+     * Moves the project to $to only if it is still in one of $from, in one statement, so concurrent requests cannot
+     * both make the same move. Returns whether this request made it, and refreshes the model.
+     *
+     * @param  list<string>  $from  the statuses it must be in (or, with $except, must not be in)
+     * @param  array<string, mixed>  $extra
+     */
+    private function transitionStatus(array $from, string $to, array $extra = [], bool $except = false): bool
+    {
+        $moved = self::withoutTeamScope(fn () => self::query()->whereKey($this->id)->{$except ? 'whereNotIn' : 'whereIn'}('status', $from)
+            ->update(['status' => $to, 'updated_at' => now()] + $extra)) === 1;
+        if ($moved) {
+            $this->refresh();
+        }
+
+        return $moved;
+    }
+
     public function closeIfAllMilestonesCompleted(): bool
     {
         if (in_array($this->status, ['completed', 'on_hold', 'pending_closure_approval'], true)) {
@@ -261,7 +279,10 @@ class Project extends Model
             return false;
         }
 
-        $this->update(['status' => 'pending_closure_approval']);
+        // Conditional update: two requests finishing the last task at once propose closure once (EA-4, F-03).
+        if (! $this->transitionStatus(['completed', 'on_hold', 'pending_closure_approval'], 'pending_closure_approval', [], true)) {
+            return false;
+        }
         Activity::record('project.closure_proposed', $this, ['status' => 'pending_closure_approval']);
 
         return true;
@@ -281,11 +302,10 @@ class Project extends Model
             return false;
         }
 
-        $this->update([
-            'status' => 'completed',
-            'closure_reviewed_by' => $this->owner_id,
-            'closure_reviewed_at' => now(),
-        ]);
+        // Only the request whose update lands closes the project and fires ProjectClosed (EA-4, F-03).
+        if (! $this->transitionStatus(['pending_closure_approval'], 'completed', ['closure_reviewed_by' => $this->owner_id, 'closure_reviewed_at' => now()])) {
+            return false;
+        }
 
         Activity::record('project.closed', $this, ['status' => 'completed']);
         ProjectClosed::dispatch($this);
@@ -306,12 +326,9 @@ class Project extends Model
             return false;
         }
 
-        $this->update([
-            'status' => 'active',
-            'closure_rejected_reason' => $reason,
-            'closure_reviewed_by' => $this->owner_id,
-            'closure_reviewed_at' => now(),
-        ]);
+        if (! $this->transitionStatus(['pending_closure_approval'], 'active', ['closure_rejected_reason' => $reason, 'closure_reviewed_by' => $this->owner_id, 'closure_reviewed_at' => now()])) {
+            return false;
+        }
         Activity::record('project.closure_rejected', $this, ['status' => 'active']); // the reason is text, so it stays on the project only
 
         return true;
