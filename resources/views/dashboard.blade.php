@@ -139,6 +139,9 @@
                             </tbody>
                         </table>
                     @endif
+                    @if ($listedTotal > $projects->count())
+                        <p class="pg-help" role="status">Showing the {{ $projects->count() }} most recent of {{ number_format($listedTotal) }} projects. Search by name or choose a status to find the others.</p>
+                    @endif
                     <p class="pgd-foot">
                             @if ($projects->isNotEmpty())<span><b>{{ $openRows->count() }}</b> open</span>
                             <span><b>{{ $doneRows->count() }}</b> completed</span>@endif
