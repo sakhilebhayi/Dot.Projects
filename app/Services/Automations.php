@@ -361,7 +361,7 @@ final class Automations
         $expires = Carbon::now()->addDays((int) $action['expire_days']);
         foreach ($people as $u) {
             AutomationApproval::query()->firstOrCreate(['run_id' => $run->id, 'step' => $step, 'user_id' => $u->id], ['status' => 'pending', 'expires_at' => $expires]);
-            $u->notify(new GovernanceNotification('automation_approval', 'Approval needed: '.$rule->name, $ctx['what'].' on “'.$project->name.'”. '.$action['question'], $project->id, route('automations.index', ['approvals' => 1])));
+            $project->tell($u, new GovernanceNotification('automation_approval', 'Approval needed: '.$rule->name, $ctx['what'].' on “'.$project->name.'”. '.$action['question'], $project->id, route('automations.index', ['approvals' => 1])));
         }
 
         return 'Asked '.self::names($people).' to approve, by '.$expires->format('j M');
@@ -385,14 +385,23 @@ final class Automations
             throw ValidationException::withMessages(['approval' => 'Keep the reason under 500 characters.']);
         }
         $run = $request->run;
-        DB::transaction(function () use ($request, $by, $approve, $reason, $run) {
-            AutomationApproval::query()->where('run_id', $request->run_id)->where('step', $request->step)
+        // Conditional on "pending": of two overlapping answers only the one whose update lands carries the run on (EA-8, M7).
+        $answered = DB::transaction(function () use ($request, $by, $approve, $reason, $run) {
+            $changed = AutomationApproval::query()->where('run_id', $request->run_id)->where('step', $request->step)->where('status', 'pending')
                 ->update(['status' => $approve ? 'approved' : 'rejected', 'decided_by' => $by->id, 'decided_at' => Carbon::now(), 'reason' => $reason !== '' ? $reason : null]);
+            if ($changed === 0) {
+                return false;
+            }
             $project = Project::withoutTeamScope(fn () => Project::query()->find($run->project_id));
             if ($project !== null) {
                 Activity::record('automation.'.($approve ? 'approved' : 'rejected'), $run, ['automation_rule' => $run->rule_id], $project);
             }
+
+            return true;
         });
+        if (! $answered) {
+            throw ValidationException::withMessages(['approval' => 'This has already been answered.']);
+        }
         $this->carryOn($run, $request->step, $approve ? 'approved' : 'rejected', ($approve ? 'approved' : 'not approved').' by '.$by->name.($reason !== '' ? ': '.$reason : ''));
     }
 
@@ -419,7 +428,10 @@ final class Automations
     {
         $due = AutomationApproval::query()->where('status', 'pending')->where('expires_at', '<=', $now)->get()->unique(fn ($a) => $a->run_id.':'.$a->step);
         foreach ($due as $a) {
-            AutomationApproval::query()->where('run_id', $a->run_id)->where('step', $a->step)->update(['status' => 'expired', 'decided_at' => $now]);
+            // Someone answering at the same moment already took this step: leave it to them.
+            if (AutomationApproval::query()->where('run_id', $a->run_id)->where('step', $a->step)->where('status', 'pending')->update(['status' => 'expired', 'decided_at' => $now]) === 0) {
+                continue;
+            }
             $this->carryOn($a->run, $a->step, 'rejected', 'no answer by '.$a->expires_at->format('j M').', so treated as not approved');
         }
 
@@ -588,7 +600,7 @@ final class Automations
                 $people = $this->recipients($a['to'], $project, $ctx['person']);
                 $message = $ctx['what'].' on “'.$project->name.'”.'.($a['note'] !== '' ? ' '.$a['note'] : '');
                 foreach ($people as $u) {
-                    $u->notify(new GovernanceNotification('automation', 'Rule: '.$rule->name, $message, $project->id, $this->url($subject, $project)));
+                    $project->tell($u, new GovernanceNotification('automation', 'Rule: '.$rule->name, $message, $project->id, $this->url($subject, $project)));
                 }
 
                 return $people === [] ? ['Nobody to notify', false] : ['Notified '.self::names($people), true];
@@ -600,7 +612,7 @@ final class Automations
                     }
                     $owner = $this->recipients(['project_owner'], $project, null);
                     foreach ($owner as $u) {
-                        $u->notify(new GovernanceNotification('automation', 'Escalated by rule: '.$rule->name, $ctx['what'].' on “'.$project->name.'”. It is now urgent.', $project->id, $this->url($subject, $project)));
+                        $project->tell($u, new GovernanceNotification('automation', 'Escalated by rule: '.$rule->name, $ctx['what'].' on “'.$project->name.'”. It is now urgent.', $project->id, $this->url($subject, $project)));
                     }
 
                     return ['Made the task urgent'.($owner ? ' and told '.self::names($owner) : ''), true];
@@ -623,16 +635,17 @@ final class Automations
                     $assignee = null;
                 }
                 $made = [];
+                $initial = app(ProjectStatuses::class)->initial($project);
                 foreach ($a['titles'] as $title) {
-                    $task = ProjectTask::create([
-                        'project_id' => $project->id, 'title' => $title, 'status' => 'todo', 'priority' => $a['priority'],
+                    $task = ProjectTask::create($initial + [
+                        'project_id' => $project->id, 'title' => $title, 'priority' => $a['priority'],
                         'assignee_id' => $assignee?->id,
                         'due_date' => $a['due_days'] === null ? null : Carbon::today()->addDays($a['due_days']),
-                        'sort_order' => (int) $project->tasks()->where('status', 'todo')->max('sort_order') + 1,
+                        'sort_order' => (int) $project->tasks()->where('status', $initial['status'])->max('sort_order') + 1,
                     ]);
                     Activity::record('task.created', $task, [], $project);
                     if ($assignee !== null && $assignee->id !== Auth::id()) {
-                        $assignee->notify(new TaskAssignedNotification($task));
+                        $project->tell($assignee, new TaskAssignedNotification($task));
                     }
                     $made[] = $task->id;
                 }

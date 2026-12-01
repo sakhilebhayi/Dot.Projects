@@ -9,6 +9,7 @@ use App\Services\ActivityFeed;
 use App\Services\ChangeControl;
 use App\Services\Gates;
 use Illuminate\View\View;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 /**
@@ -17,8 +18,10 @@ use Livewire\Component;
  */
 class GatePanel extends Component
 {
+    #[Locked]
     public Project $project;
 
+    #[Locked]
     public ProjectGate $gate;
 
     public string $title = '';

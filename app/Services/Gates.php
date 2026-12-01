@@ -179,6 +179,6 @@ final class Gates
         if ($gate->approver_id === null || $gate->approver_id === $before || $gate->approver_id === $by->id) {
             return;
         }
-        $gate->approver?->notify(new GovernanceNotification('gate_approver', 'A gate is yours to decide', $by->name.' named you to decide '.$gate->ref().' "'.$gate->title.'" on "'.$gate->project->name.'".', $gate->project_id, route('projects.gates.show', [$gate->project_id, $gate])));
+        $gate->approver !== null && $gate->project->tell($gate->approver, new GovernanceNotification('gate_approver', 'A gate is yours to decide', $by->name.' named you to decide '.$gate->ref().' "'.$gate->title.'" on "'.$gate->project->name.'".', $gate->project_id, route('projects.gates.show', [$gate->project_id, $gate])));
     }
 }

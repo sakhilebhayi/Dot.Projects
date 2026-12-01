@@ -14,6 +14,13 @@ use Illuminate\Support\Facades\Log;
  */
 class CspReportController extends Controller
 {
+    /** The directives a browser reports; anything else is ignored so the cache is not keyed on invented strings. */
+    private const DIRECTIVES = [
+        'default-src', 'script-src', 'script-src-elem', 'script-src-attr', 'style-src', 'style-src-elem', 'style-src-attr',
+        'img-src', 'font-src', 'connect-src', 'media-src', 'object-src', 'frame-src', 'child-src', 'worker-src',
+        'manifest-src', 'base-uri', 'form-action', 'frame-ancestors', 'navigate-to', 'prefetch-src',
+    ];
+
     public function __invoke(Request $request): Response
     {
         $raw = substr((string) $request->getContent(), 0, 8192);
@@ -26,12 +33,21 @@ class CspReportController extends Controller
                 continue;
             }
 
-            $directive = preg_replace('/[^a-z-]/', '', strtolower((string) ($r['effective-directive'] ?? $r['effectiveDirective'] ?? $r['violated-directive'] ?? '')));
-            $blocked = (string) ($r['blocked-uri'] ?? $r['blockedURL'] ?? '');
+            $directiveRaw = $r['effective-directive'] ?? $r['effectiveDirective'] ?? $r['violated-directive'] ?? '';
+            $blockedRaw = $r['blocked-uri'] ?? $r['blockedURL'] ?? '';
+            if (! is_string($directiveRaw) || ! is_string($blockedRaw)) {
+                continue;
+            }
+            // Only the browser's own directive names count; a made-up one is not logged or cached.
+            $directive = strtolower(trim(explode(' ', $directiveRaw)[0]));
+            if (! in_array($directive, self::DIRECTIVES, true)) {
+                continue;
+            }
+            $blocked = substr($blockedRaw, 0, 2048);
             $host = in_array($blocked, ['inline', 'eval', 'self', ''], true) ? ($blocked ?: 'none') : (strtolower((string) parse_url($blocked, PHP_URL_HOST)) ?: 'other');
-            $host = preg_replace('/[^a-z0-9.\-]/', '', $host);
+            $host = substr((string) preg_replace('/[^a-z0-9.\-]/', '', $host), 0, 100);
 
-            if ($directive !== '' && Cache::add("csp:$directive:$host:".now()->format('Y-m-d'), 1, 90000)) {
+            if (Cache::add('csp:'.sha1("$directive:$host").':'.now()->format('Y-m-d'), 1, 90000)) {
                 Log::info('csp.violation', ['directive' => $directive, 'blocked_host' => $host]);
             }
         }

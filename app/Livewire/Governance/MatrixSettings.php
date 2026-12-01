@@ -7,6 +7,7 @@ use App\Services\Governance;
 use App\Services\RiskMatrix;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 /**
@@ -15,6 +16,7 @@ use Livewire\Component;
  */
 class MatrixSettings extends Component
 {
+    #[Locked]
     public Project $project;
 
     public int $size = 5;

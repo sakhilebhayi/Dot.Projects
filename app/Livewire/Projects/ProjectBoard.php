@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 /**
@@ -23,6 +24,7 @@ use Livewire\Component;
  */
 class ProjectBoard extends Component
 {
+    #[Locked]
     public Project $project;
 
     public string $activeStatus = 'all';
@@ -96,14 +98,14 @@ class ProjectBoard extends Component
         $to = app(ProjectStatuses::class)->resolve($this->project, $newStatus);
         abort_if($to === null || ! $this->columns->contains('key', $newStatus), 422, 'That is not a column on this board.');
 
-        $task = ProjectTask::findOrFail($taskId);
-        abort_unless($task->project_id === $this->project->id, 403);
+        // Looked up inside this project: a task of another business is a plain 404.
+        $task = $this->project->tasks()->findOrFail($taskId);
         app(ProjectWork::class)->assertCanStart($task, $to['category']);
 
         // One transaction for the move, its log line, the milestone and a closure proposal (EA-4, F-03).
         DB::transaction(function () use ($task, $to) {
             $from = ['status' => $task->status, 'status_id' => $task->status_id];
-            $task->update(['status' => $to['category'], 'status_id' => $to['id'], 'completed_at' => $to['category'] === 'done' ? ($task->completed_at ?? now()) : null]);
+            $task->update(['status' => $to['category'], 'status_id' => $to['id'], 'completed_at' => $to['category'] === 'done' ? ($from['status'] !== $to['category'] ? now() : $task->completed_at) : null]);
             if ($from['status'] !== $to['category'] || $from['status_id'] !== $to['id']) {
                 Activity::record('task.moved', $task, ['status' => ['from' => $from['status'], 'to' => $to['category']], 'status_id' => ['from' => $from['status_id'], 'to' => $to['id']]], $this->project);
             }
@@ -157,8 +159,8 @@ class ProjectBoard extends Component
     {
         $this->authorize('update', $this->project);
 
-        $task = ProjectTask::findOrFail($taskId);
-        abort_unless($task->project_id === $this->project->id, 403);
+        // Looked up inside this project: a task of another business is a plain 404.
+        $task = $this->project->tasks()->findOrFail($taskId);
 
         $assignee = null;
 
@@ -177,7 +179,7 @@ class ProjectBoard extends Component
 
         // Nobody is told about a task they gave themselves (as in ProjectWork; EA-4, Q-03).
         if ($assignee && $assignee->id !== auth()->id() && $from !== $assignee->id) {
-            $assignee->notify(new TaskAssignedNotification($task));
+            $this->project->tell($assignee, new TaskAssignedNotification($task));
         }
 
         unset($this->tasksByStatus);

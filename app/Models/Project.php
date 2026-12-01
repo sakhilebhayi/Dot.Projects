@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Illuminate\Notifications\Notification;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
@@ -311,6 +312,14 @@ class Project extends Model
             return false;
         }
 
+        // Work may have been reopened since closure was proposed: confirm only while every milestone is still complete.
+        $statuses = $this->milestones()->pluck('status');
+        if ($statuses->isEmpty() || $statuses->contains(fn ($status) => $status !== 'completed')) {
+            $this->revertPendingClosure();
+
+            return false;
+        }
+
         // Only the request whose update lands closes the project and fires ProjectClosed (EA-4, F-03).
         if (! $this->transitionStatus(['pending_closure_approval'], 'completed', ['closure_reviewed_by' => $this->owner_id, 'closure_reviewed_at' => now()])) {
             return false;
@@ -318,6 +327,28 @@ class Project extends Model
 
         Activity::record('project.closed', $this, ['status' => 'completed']);
         ProjectClosed::dispatch($this);
+
+        return true;
+    }
+
+    /** Work was reopened while closure waited for the owner: the proposal no longer stands, the project is active again. */
+    public function revertPendingClosure(): bool
+    {
+        if (! $this->transitionStatus(['pending_closure_approval'], 'active')) {
+            return false;
+        }
+        Activity::record('project.closure_withdrawn', $this, ['status' => 'active']);
+
+        return true;
+    }
+
+    /** Sends a notice to $user only while they can still see this project (not removed, not out of the business). */
+    public function tell(User $user, Notification $notification): bool
+    {
+        if (! $this->canBeSeenBy($user)) {
+            return false;
+        }
+        $user->notify($notification);
 
         return true;
     }

@@ -9,6 +9,7 @@ use App\Services\ChangeControl;
 use App\Support\Money;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 /**
@@ -18,8 +19,10 @@ use Livewire\Component;
  */
 class ChangePanel extends Component
 {
+    #[Locked]
     public Project $project;
 
+    #[Locked]
     public ProjectChange $change;
 
     public string $title = '';

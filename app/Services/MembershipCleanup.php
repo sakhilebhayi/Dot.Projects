@@ -27,6 +27,8 @@ final class MembershipCleanup
             Project::withoutTeamScope(function () use ($team, $person) {
                 $ids = Project::query()->where('team_id', $team->id)->pluck('id');
                 DB::table('project_members')->whereIn('project_id', $ids)->where('user_id', $person->id)->delete();
+                // Open work they held goes back to unassigned; finished work keeps its record (EA-8, N-01).
+                DB::table('project_tasks')->whereIn('project_id', $ids)->where('assignee_id', $person->id)->where('status', '!=', 'done')->update(['assignee_id' => null]);
 
                 Project::query()->where('team_id', $team->id)->where('owner_id', $person->id)->get()
                     ->each(function (Project $project) use ($team, $person) {

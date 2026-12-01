@@ -9,14 +9,17 @@ use App\Notifications\NewCommentNotification;
 use App\Services\Activity;
 use Illuminate\View\View;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Validate;
 use Livewire\Component;
 
 class ProjectComments extends Component
 {
+    #[Locked]
     public Project $project;
 
     /** When set, the thread belongs to this task instead of the whole project. */
+    #[Locked]
     public ?ProjectTask $task = null;
 
     #[Validate('required|string|max:2000')]
@@ -56,7 +59,7 @@ class ProjectComments extends Component
         // A task's thread tells the person doing the task; the project's thread tells its owner.
         $recipient = $this->task ? $this->task->assignee : $this->project->owner;
         if ($recipient && $recipient->id !== auth()->id()) {
-            $recipient->notify(new NewCommentNotification($comment, $this->project, $this->task));
+            $this->project->tell($recipient, new NewCommentNotification($comment, $this->project, $this->task));
         }
     }
 

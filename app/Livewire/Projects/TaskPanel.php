@@ -16,6 +16,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 /**
@@ -31,8 +32,10 @@ use Livewire\Component;
  */
 class TaskPanel extends Component
 {
+    #[Locked]
     public Project $project;
 
+    #[Locked]
     public ProjectTask $task;
 
     public string $title = '';
@@ -52,6 +55,10 @@ class TaskPanel extends Component
     public string $dueDate = '';
 
     public string $estimateHours = '';
+
+    /** The form as it was loaded: save sends only what the person changed, so it cannot overwrite someone else's edit (EA-8, M2). @var array<string, string> */
+    #[Locked]
+    public array $loaded = [];
 
     public string $newItem = '';
 
@@ -93,6 +100,17 @@ class TaskPanel extends Component
         $this->startDate = (string) $t->start_date?->toDateString();
         $this->dueDate = (string) $t->due_date?->toDateString();
         $this->estimateHours = $t->estimate_minutes === null ? '' : rtrim(rtrim(number_format($t->estimate_minutes / 60, 2, '.', ''), '0'), '.');
+        $this->loaded = $this->formValues();
+    }
+
+    /** @return array<string, string> */
+    private function formValues(): array
+    {
+        return [
+            'title' => $this->title, 'description' => $this->description, 'status' => $this->status, 'priority' => $this->priority,
+            'assignee' => $this->assignee, 'milestone' => $this->milestone, 'startDate' => $this->startDate, 'dueDate' => $this->dueDate,
+            'estimateHours' => $this->estimateHours,
+        ];
     }
 
     #[Computed]
@@ -246,17 +264,28 @@ class TaskPanel extends Component
             'estimateHours' => ['nullable', 'numeric', 'min:0', 'max:9999'],
         ], ['dueDate.after_or_equal' => 'The due date cannot be before the start date.'], ['estimateHours' => 'estimate']);
 
-        $work->updateTask($this->task, [
-            'title' => trim($data['title']),
-            'description' => trim((string) $data['description']) ?: null,
-            'status' => $data['status'],
-            'priority' => $data['priority'],
-            'assignee_id' => $data['assignee'] ? (int) $data['assignee'] : null,
-            'milestone_id' => $data['milestone'] ? (int) $data['milestone'] : null,
-            'start_date' => $data['startDate'] ?: null,
-            'due_date' => $data['dueDate'] ?: null,
-            'estimate_minutes' => $data['estimateHours'] === '' || $data['estimateHours'] === null ? null : (int) round((float) $data['estimateHours'] * 60),
-        ], auth()->user());
+        $fields = [
+            'title' => fn () => trim($data['title']),
+            'description' => fn () => trim((string) $data['description']) ?: null,
+            'status' => fn () => $data['status'],
+            'priority' => fn () => $data['priority'],
+            'assignee' => fn () => $data['assignee'] ? (int) $data['assignee'] : null,
+            'milestone' => fn () => $data['milestone'] ? (int) $data['milestone'] : null,
+            'startDate' => fn () => $data['startDate'] ?: null,
+            'dueDate' => fn () => $data['dueDate'] ?: null,
+            'estimateHours' => fn () => $data['estimateHours'] === '' || $data['estimateHours'] === null ? null : (int) round((float) $data['estimateHours'] * 60),
+        ];
+        $columns = ['assignee' => 'assignee_id', 'milestone' => 'milestone_id', 'startDate' => 'start_date', 'dueDate' => 'due_date', 'estimateHours' => 'estimate_minutes'];
+        // Only what this person changed: a field someone else saved meanwhile is left as it is.
+        $changes = [];
+        foreach ($fields as $name => $value) {
+            if (($this->loaded[$name] ?? null) !== (string) $this->{$name}) {
+                $changes[$columns[$name] ?? $name] = $value();
+            }
+        }
+        if ($changes !== []) {
+            $work->updateTask($this->task, $changes, auth()->user());
+        }
 
         $this->task->refresh();
         $this->fillFromTask();

@@ -14,7 +14,7 @@ use Illuminate\Notifications\Notification;
  */
 class MilestoneDueSoonNotification extends Notification
 {
-    public function __construct(public Milestone $milestone) {}
+    public function __construct(public Milestone $milestone, public ?string $reminderDate = null) {}
 
     /**
      * @return array<int, string>
@@ -39,6 +39,7 @@ class MilestoneDueSoonNotification extends Notification
             'message' => "\"{$this->milestone->title}\" on \"{$project->name}\" is due ".$this->milestone->due_date->format('M d, Y').'.',
             'project_id' => $project->id,
             'milestone_id' => $this->milestone->id,
+            'reminder_date' => $this->reminderDate ?? now()->toDateString(),
             'url' => route('projects.show', $project),
         ];
     }
