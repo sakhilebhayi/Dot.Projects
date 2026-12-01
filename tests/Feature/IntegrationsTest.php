@@ -186,6 +186,15 @@ class IntegrationsTest extends TestCase
         Livewire::actingAs($boss)->test(Status::class)->assertSee('Not set up on this server')->assertSee('NOTIFY_INGEST_SECRET_PROJECTS');
     }
 
+    /** EA-8 (N-04): the page points to where email notices are managed. */
+    public function test_the_page_links_to_notify_to_manage_email_notices(): void
+    {
+        ['boss' => $boss] = $this->business();
+        config(['ecosystem.platforms.notify.url' => 'https://notify.example.test']);
+
+        Livewire::actingAs($boss)->test(Status::class)->assertSee('Manage email notices in Dot.Notify')->assertSeeHtml('href="https://notify.example.test"');
+    }
+
     public function test_delivered_rows_are_pruned_after_thirty_days(): void
     {
         ['ed' => $ed, 'kiln' => $kiln] = $this->business();

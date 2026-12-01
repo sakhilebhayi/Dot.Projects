@@ -31,7 +31,15 @@
                             <select id="pm-role-{{ $m['user']->id }}" class="pg-select" style="min-height:30px;padding:3px 8px;width:auto" wire:change="setRole({{ $m['user']->id }}, $event.target.value)">
                                 @foreach (App\Models\Project::ROLES as $value => $label)<option value="{{ $value }}" @selected($m['role'] === $value)>{{ $label }}</option>@endforeach
                             </select>
-                            <button type="button" class="pg-btn pg-btn--ghost pg-btn--sm" wire:click="remove({{ $m['user']->id }})" aria-label="Remove {{ $m['user']->name }} from the project">Remove</button>
+                            {{-- Removing someone asks first (EA-8, U-01); the ask is client-side, the removal is the one server call. --}}
+                            <span x-data="{ ask: false }" class="pg-confirm-inline">
+                                <button type="button" x-ref="open" x-show="! ask" x-on:click="ask = true; $nextTick(() => $refs.keep.focus())" class="pg-btn pg-btn--ghost pg-btn--sm" aria-label="Remove {{ $m['user']->name }} from the project">Remove</button>
+                                <span x-show="ask" x-cloak class="pg-confirm-inline" role="alert">
+                                    <span>Remove {{ $m['user']->name }} from the project?</span>
+                                    <button type="button" class="pg-btn pg-btn--danger pg-btn--sm" wire:click="remove({{ $m['user']->id }})">Remove</button>
+                                    <button type="button" class="pg-btn pg-btn--ghost pg-btn--sm" x-ref="keep" x-on:click="ask = false; $nextTick(() => $refs.open.focus())">Keep them</button>
+                                </span>
+                            </span>
                         </div>
                     @else
                         <span class="pg-pill">{{ App\Models\Project::ROLES[$m['role']] ?? $m['role'] }}</span>

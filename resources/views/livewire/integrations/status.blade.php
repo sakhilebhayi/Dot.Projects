@@ -36,6 +36,9 @@
                         <dt>Last sent</dt><dd>{{ $lastSent ? Illuminate\Support\Carbon::parse($lastSent)->format('j M Y, H:i').' UTC' : 'Nothing yet' }}</dd>
                     </dl>
                 @endif
+                @if ($notifyUrl = config('ecosystem.platforms.notify.url'))
+                    <p><a href="{{ $notifyUrl }}" rel="noopener" target="_blank">Manage email notices in Dot.Notify<span class="pg-sr"> (opens in a new tab)</span></a></p>
+                @endif
                 @if ($problems->isNotEmpty())
                     <div class="pg-int-problems">
                         <div class="pg-card-head"><h3>Not sent, or still trying</h3>@if ($problems->contains('status', 'given_up'))<button type="button" class="pg-btn pg-btn--secondary pg-btn--sm" wire:click="sendAllAgain">Send all again</button>@endif</div>

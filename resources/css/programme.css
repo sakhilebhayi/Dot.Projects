@@ -1346,3 +1346,13 @@ html.pg-is-busy::after {
 .pg-role-off { color: var(--pg-muted); }
 /* No preflight in the workspace build: without this, Chrome paints its own grey button face behind the role choices in dark mode. */
 .pg-role-option { background: transparent; color: inherit; font: inherit; }
+
+/* Notifications page (EA-8, U-02: no inline styles) and the keyboard-focus handoff targets (EA-8, A-01/A-04). */
+.pg-notif-row { text-decoration: none; }
+.pg-notif-read { font-weight: 400; }
+.pg-notif-unread { font-weight: 600; }
+.pg-notif-when { text-align: right; }
+.pg-notif-pill { margin-left: 6px; }
+.pg-notif-pages { margin-top: 16px; }
+.pg-confirm-prompt { margin: 0 0 8px; }
+.pg-confirm-inline { display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: center; }

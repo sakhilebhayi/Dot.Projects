@@ -104,4 +104,24 @@ class NotificationBellTest extends TestCase
             ->assertOk()
             ->assertSee('Milestone due soon');
     }
+
+    /** EA-8 (U-03): the notifications page has the bell's "Mark all read", for the signed-in person only. */
+    public function test_notifications_page_can_mark_all_read_for_the_signed_in_person_only(): void
+    {
+        $owner = User::factory()->withPersonalTeam()->create();
+        $other = User::factory()->withPersonalTeam()->create();
+        $project = Project::create(['team_id' => $owner->currentTeam->id, 'owner_id' => $owner->id, 'name' => 'Launch Readiness', 'status' => 'active']);
+        $milestone = Milestone::create(['project_id' => $project->id, 'title' => 'Go-live', 'due_date' => now()->addDay(), 'status' => 'in_progress']);
+        $owner->notify(new MilestoneDueSoonNotification($milestone));
+        $other->notify(new MilestoneDueSoonNotification($milestone));
+
+        $this->actingAs($owner)->get(route('notifications.index'))->assertOk()->assertSee('Mark all read');
+        $this->assertStringNotContainsString('style=', (string) file_get_contents(resource_path('views/notifications/index.blade.php')), 'EA-8 U-02: no inline styles on the page');
+
+        $this->actingAs($owner)->post(route('notifications.read-all'))->assertRedirect(route('notifications.index'));
+
+        $this->assertSame(0, $owner->fresh()->unreadNotifications()->count());
+        $this->assertSame(1, $other->fresh()->unreadNotifications()->count());
+        $this->actingAs($owner)->get(route('notifications.index'))->assertDontSee('Mark all read');
+    }
 }

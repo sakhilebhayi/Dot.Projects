@@ -58,6 +58,26 @@ jobs:
             echo "No log files in storage/logs."
             exit 0
           fi
-          echo "== $latest (last 120 lines)"
-          tail -120 "$latest"
+          # SECURITY (EA-8, S-1): this repository is PUBLIC, so everything printed here is world-readable in the Actions
+          # log. The raw log holds emails, tokens, user ids and file paths. Redaction happens ON THE HOST, before
+          # anything is sent back; the raw lines never leave it. Printed: level counts, exception class names with
+          # counts, and the last 40 entry headlines with emails, long tokens, home paths and ids masked and cut to
+          # 160 characters. Stack traces and context JSON are not printed. Need the full log? Read it on the host.
+          echo "== $latest (summary; the raw log is not printed, this repository is public)"
+          RAW="$(tail -2000 "$latest")"
+          redact() {
+            sed -E \
+              -e 's/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/[email]/g' \
+              -e 's#/(home|Users)/[^/ "]+#/\1/[user]#g' \
+              -e 's/(user[_ -]?id|owner[_ -]?id|"id"|uuid)("?[=: ]+"?)[A-Za-z0-9-]+/\1\2[id]/Ig' \
+              -e 's/[A-Za-z0-9_+\/=-]{24,}/[token]/g' \
+              -e 's/(Bearer|token|secret|password|key)([=: "]+)[^ ",]+/\1\2[redacted]/Ig' \
+              -e 's/^(.{160}).*/\1.../'
+          }
+          echo "-- entries by level (last 2000 lines)"
+          printf '%s\n' "$RAW" | grep -oE '^\[[0-9-]+ [0-9:]+\] [a-z]+\.[A-Z]+' | awk '{print $NF}' | sed 's/^[a-z]*\.//' | sort | uniq -c | sort -rn || true
+          echo "-- exception classes (count)"
+          printf '%s\n' "$RAW" | grep -oE '[A-Za-z][A-Za-z0-9_]*(\\[A-Za-z0-9_]+)*(Exception|Error)\b' | sort | uniq -c | sort -rn | head -20 || true
+          echo "-- last 40 entry headlines (redacted)"
+          printf '%s\n' "$RAW" | grep -E '^\[[0-9]{4}-[0-9]{2}-[0-9]{2}' | tail -40 | redact || true
           LOGS

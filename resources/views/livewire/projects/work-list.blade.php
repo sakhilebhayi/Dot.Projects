@@ -36,9 +36,15 @@
     @if ($this->views->isNotEmpty() || $this->filtered())
         <div class="pg-filters" aria-label="Saved views" style="margin-top:-4px">
             @foreach ($this->views as $v)
-                <span class="pg-chip" wire:key="view-{{ $v->id }}" style="gap:2px;padding-right:4px">
-                    <button type="button" wire:click="applyView({{ $v->id }})" style="border:0;background:none;padding:0 4px;cursor:pointer;font:inherit;color:inherit">{{ $v->name }}</button>
-                    <button type="button" wire:click="deleteView({{ $v->id }})" aria-label="Delete the view {{ $v->name }}" style="border:0;background:none;padding:0 4px;cursor:pointer;color:var(--pg-muted);font:inherit">×</button>
+                {{-- Deleting a saved view asks first (EA-8, U-01); the ask is client-side, the delete is the one server call. --}}
+                <span class="pg-chip" wire:key="view-{{ $v->id }}" style="gap:2px;padding-right:4px" x-data="{ ask: false }">
+                    <button type="button" wire:click="applyView({{ $v->id }})" x-show="! ask" style="border:0;background:none;padding:0 4px;cursor:pointer;font:inherit;color:inherit">{{ $v->name }}</button>
+                    <button type="button" x-ref="open" x-show="! ask" x-on:click="ask = true; $nextTick(() => $refs.keep.focus())" aria-label="Delete the view {{ $v->name }}" style="border:0;background:none;padding:0 4px;cursor:pointer;color:var(--pg-muted);font:inherit">×</button>
+                    <span x-show="ask" x-cloak class="pg-confirm-inline" role="alert">
+                        <span>Delete the view "{{ $v->name }}"?</span>
+                        <button type="button" class="pg-btn pg-btn--danger pg-btn--sm" wire:click="deleteView({{ $v->id }})">Delete view</button>
+                        <button type="button" class="pg-btn pg-btn--ghost pg-btn--sm" x-ref="keep" x-on:click="ask = false; $nextTick(() => $refs.open.focus())">Keep it</button>
+                    </span>
                 </span>
             @endforeach
             @if ($this->filtered())
@@ -82,11 +88,11 @@
                             @unless ($loop->first)<button type="button" class="pg-btn pg-btn--ghost pg-btn--sm" wire:click="moveMilestone({{ $m->id }}, 'up')" aria-label="Move {{ $m->title }} up">Up</button>@endunless
                             @if (! $loop->last && $groups->values()->get($loop->index + 1)['milestone'])<button type="button" class="pg-btn pg-btn--ghost pg-btn--sm" wire:click="moveMilestone({{ $m->id }}, 'down')" aria-label="Move {{ $m->title }} down">Down</button>@endif
                             @if ($deletingMilestone === $m->id)
-                                <span class="pg-help" style="margin:0">Its tasks stay, with no milestone.</span>
+                                <span class="pg-help" style="margin:0" role="alert">Its tasks stay, with no milestone.</span>
                                 <button type="button" class="pg-btn pg-btn--danger pg-btn--sm" wire:click="deleteMilestone">Delete milestone</button>
-                                <button type="button" class="pg-btn pg-btn--ghost pg-btn--sm" wire:click="$set('deletingMilestone', null)">Keep it</button>
+                                <button type="button" class="pg-btn pg-btn--ghost pg-btn--sm" x-data x-init="$nextTick(() => $el.focus())" x-on:click="$dispatch('pg-focus', { id: 'milestone-delete-{{ $m->id }}' })" wire:click="$set('deletingMilestone', null)">Keep it</button>
                             @else
-                                <button type="button" class="pg-btn pg-btn--ghost pg-btn--sm" wire:click="$set('deletingMilestone', {{ $m->id }})">Delete</button>
+                                <button type="button" id="milestone-delete-{{ $m->id }}" class="pg-btn pg-btn--ghost pg-btn--sm" wire:click="$set('deletingMilestone', {{ $m->id }})">Delete</button>
                             @endif
                         </div>
                     @endif
