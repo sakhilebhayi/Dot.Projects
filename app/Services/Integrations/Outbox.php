@@ -35,6 +35,9 @@ final class Outbox
 
     public const KEEP_DAYS = 30;
 
+    /** How long a given-up row stays for someone to read its error and send it again. */
+    public const GIVEN_UP_KEEP_DAYS = 90;
+
     /** @param  array<string, mixed>  $payload */
     public function push(string $integration, ?int $teamId, string $event, string $key, array $payload): ?IntegrationDelivery
     {
@@ -84,10 +87,14 @@ final class Outbox
         }
     }
 
-    /** Removes delivered rows older than KEEP_DAYS, so addresses do not linger. */
+    /**
+     * Removes delivered rows older than KEEP_DAYS, and rows given up more than GIVEN_UP_KEEP_DAYS ago, so addresses do not
+     * linger (EA-1, D-04). Rows still waiting to be sent are never removed here.
+     */
     public function prune(): int
     {
-        return IntegrationDelivery::query()->where('status', 'sent')->where('sent_at', '<', Carbon::now()->subDays(self::KEEP_DAYS))->delete();
+        return IntegrationDelivery::query()->where('status', 'sent')->where('sent_at', '<', Carbon::now()->subDays(self::KEEP_DAYS))->delete()
+            + IntegrationDelivery::query()->where('status', 'given_up')->where('updated_at', '<', Carbon::now()->subDays(self::GIVEN_UP_KEEP_DAYS))->delete();
     }
 
     /** @return array{0: string, 1: int|null, 2: string|null} */

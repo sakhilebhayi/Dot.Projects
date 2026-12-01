@@ -25,7 +25,7 @@ class CreateProject extends Component
     #[Validate('required|string|max:255')]
     public string $name = '';
 
-    #[Validate('nullable|string')]
+    #[Validate('nullable|string|max:5000')]
     public string $description = '';
 
     #[Validate('required|in:planning,active,on_hold,completed')]

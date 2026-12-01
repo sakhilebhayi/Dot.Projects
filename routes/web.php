@@ -24,8 +24,19 @@ use Illuminate\View\Middleware\ShareErrorsFromSession;
 use Laravel\Fortify\Features;
 use Laravel\Jetstream\Jetstream;
 
+// Vulnerability disclosure (RFC 9116). Served by the app so the host's dot-folder rules cannot hide it (EA-1, S-08).
+Route::get('/.well-known/security.txt', fn () => response(implode("\n", [
+    '# Dot.Projects vulnerability disclosure (RFC 9116)',
+    'Contact: mailto:privacy@infodot.co.za',
+    'Policy: https://github.com/sakhilebhayi/Dot.Projects/blob/main/SECURITY.md',
+    'Expires: 2027-12-01T00:00:00.000Z',
+    'Preferred-Languages: en',
+    'Canonical: '.url('/.well-known/security.txt'),
+])."\n", 200, ['Content-Type' => 'text/plain; charset=UTF-8', 'Cache-Control' => 'public, max-age=86400']))->name('security.txt');
+
 Route::post('/auth/ecosystem', [EcosystemAuthController::class, 'handle'])
     ->withoutMiddleware(['Illuminate\Foundation\Http\Middleware\PreventRequestForgery', 'Illuminate\Foundation\Http\Middleware\VerifyCsrfToken', 'Illuminate\Foundation\Http\Middleware\ValidateCsrfToken'])
+    ->middleware('throttle:30,1')
     ->name('ecosystem.auth');
 
 // Links minted before the token moved into a POST body carried it in the URL. They are no longer honoured:

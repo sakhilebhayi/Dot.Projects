@@ -80,6 +80,11 @@ final class ChangeControl
         if ($approver === null) {
             throw ValidationException::withMessages(['approver' => 'Choose who approves it: someone in this business who can change projects.']);
         }
+        // Segregation of duties (EA-1, S-01): a change is approved by someone other than the person asking for it,
+        // unless nobody else in the business could approve it.
+        if ((int) $approver->id === (int) $by->id && $this->approvers($change->project)->where('id', '!=', $by->id)->isNotEmpty()) {
+            throw ValidationException::withMessages(['approver' => 'Choose someone else to approve it. A change is approved by another person whenever the business has one.']);
+        }
         $change->forceFill(['status' => 'submitted', 'approver_id' => $approver->id, 'submitted_at' => Carbon::now()])->save();
         Activity::record('change.submitted', $change, ['approver_id' => $approver->id], $change->project);
         if ($approver->id !== $by->id) {

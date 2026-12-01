@@ -6,6 +6,7 @@ use App\Models\Project;
 use App\Models\TimeEntry;
 use App\Models\Timesheet;
 use App\Services\ProjectSummary;
+use App\Services\ReportExport;
 use App\Services\TimeReport;
 use App\Services\TimeTracking;
 use Illuminate\Http\Request;
@@ -38,15 +39,9 @@ class ProjectTimeController extends Controller
             foreach ($entries as $e) {
                 /** @var TimeEntry $e */
                 $status = $sheets[$e->user_id.'|'.TimeTracking::weekStart($e->work_date)->toDateString()] ?? 'open';
-                fputcsv($out, [$e->work_date->toDateString(), $e->user->name, $e->task->title ?? '', $this->cell((string) $e->note), number_format(((int) $e->minutes) / 60, 2, '.', ''), (int) $e->minutes, $e->billable ? 'yes' : 'no', Timesheet::STATUSES[$status] ?? $status]);
+                fputcsv($out, [$e->work_date->toDateString(), ReportExport::csvCell($e->user->name), ReportExport::csvCell($e->task->title ?? ''), ReportExport::csvCell((string) $e->note), number_format(((int) $e->minutes) / 60, 2, '.', ''), (int) $e->minutes, $e->billable ? 'yes' : 'no', Timesheet::STATUSES[$status] ?? $status]);
             }
             fclose($out);
         }, $name, ['Content-Type' => 'text/csv; charset=UTF-8']);
-    }
-
-    /** Text a spreadsheet would read as a formula is written as plain text. */
-    private function cell(string $value): string
-    {
-        return $value !== '' && in_array($value[0], ['=', '+', '-', '@'], true) ? "'".$value : $value;
     }
 }

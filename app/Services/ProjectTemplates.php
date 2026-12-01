@@ -176,7 +176,10 @@ final class ProjectTemplates
     /** Whether this person may save the project as one of the business's templates. */
     public function canSave(User $by, Project $project): bool
     {
-        return $project->canBeChangedBy($by) && $by->hasTeamPermission($project->team, 'create');
+        // A private project's structure would reach the whole business, so only its owner or the business's owner may share it (EA-1, S-05).
+        $private = $project->visibility === 'private' && (int) $project->owner_id !== (int) $by->id && (int) $project->team?->user_id !== (int) $by->id;
+
+        return ! $private && $project->canBeChangedBy($by) && $by->hasTeamPermission($project->team, 'create');
     }
 
     /** Whether this person may rename or remove a template: whoever saved it, and the business's owner and admins. */
