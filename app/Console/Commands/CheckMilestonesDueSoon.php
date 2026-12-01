@@ -39,7 +39,9 @@ class CheckMilestonesDueSoon extends Command
             ->whereDate('due_date', '<=', $windowEnd)
             ->whereDate('due_date', '>=', $windowStart)
             ->where('status', '!=', 'completed')
-            ->with(['project.owner', 'project.members'])
+            // Archived and finished projects send no reminders (EA-2, E-03).
+            ->whereHas('project', fn ($q) => $q->whereNull('archived_at')->whereNotIn('status', ['completed', 'closed']))
+            ->with(['project.owner', 'project.members', 'project.team'])
             ->get();
 
         $notified = 0;
@@ -50,7 +52,9 @@ class CheckMilestonesDueSoon extends Command
             $recipients = collect([$project->owner])
                 ->merge($project->members)
                 ->filter()
-                ->unique('id');
+                ->unique('id')
+                // Only people still in the business who can still see the project (EA-2, E-03).
+                ->filter(fn ($u) => $project->team !== null && $u->belongsToTeam($project->team) && $project->canBeSeenBy($u));
 
             foreach ($recipients as $recipient) {
                 // Filtered in PHP rather than a `data->milestone_id` JSON-path query so this

@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Services\Integrations\NotifyClient;
 use App\Support\EssentialCron;
 use Illuminate\Console\Command;
 use Illuminate\Console\Scheduling\Schedule;
@@ -20,6 +21,10 @@ class CronEssentialStatus extends Command
             $runs = ! config('dot_cron.essential_only') || EssentialCron::isEssential($event);
             $this->line(($runs ? 'RUNS    ' : 'PAUSED  ').str_pad($event->expression, 16).' '.($event->description ?: $event->command));
         }
+
+        $this->line(app(NotifyClient::class)->enabled()
+            ? 'email: notices are emailed through Dot.Notify by integrations:deliver'
+            : 'email: OFF. Dot.Notify is not set up on this server (NOTIFY_INGEST_URL, NOTIFY_INGEST_SECRET), so notices stay in-app');
 
         return self::SUCCESS;
     }

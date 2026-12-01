@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\IntegrationDelivery;
 use App\Services\Guardian\Checks\SchedulerCheck;
+use App\Services\Integrations\NotifyClient;
 use Illuminate\Database\Migrations\Migrator;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Carbon;
@@ -60,13 +61,14 @@ class ReadyController extends Controller
         return ['ok' => $age === null || $age <= SchedulerProbeController::SCHEDULER_STALE_SECONDS, 'last_beat_seconds_ago' => $age];
     }
 
-    /** @return array{ok: bool, overdue_seconds: int} */
+    /** @return array{ok: bool, overdue_seconds: int, email_configured: bool} */
     private function outbox(): array
     {
         $oldest = IntegrationDelivery::query()->where('status', 'pending')->where('next_attempt_at', '<=', Carbon::now())->min('next_attempt_at');
         $overdue = $oldest === null ? 0 : max(0, (int) Carbon::parse((string) $oldest)->diffInSeconds(Carbon::now()));
 
-        return ['ok' => $overdue <= self::OUTBOX_OVERDUE_SECONDS, 'overdue_seconds' => $overdue];
+        // email_configured is information, not a failure: without the Notify secrets notices stay in-app (EA-2, I-01).
+        return ['ok' => $overdue <= self::OUTBOX_OVERDUE_SECONDS, 'overdue_seconds' => $overdue, 'email_configured' => app(NotifyClient::class)->enabled()];
     }
 
     /**

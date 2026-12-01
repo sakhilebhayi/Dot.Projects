@@ -337,6 +337,9 @@ jobs:
           $PHP artisan route:cache
           $PHP artisan view:cache
           $PHP artisan event:cache
+          # A run killed by this deploy (or by the host) must not leave its overlap lock behind (EA-2, I-03). The outbox
+          # claims each row before sending it, so a lock cleared under a live run cannot double-send.
+          $PHP artisan schedule:clear-cache || echo "::warning::schedule:clear-cache failed; overlap locks expire on their own (10 to 60 minutes)"
 
           $PHP artisan up
           trap - ERR

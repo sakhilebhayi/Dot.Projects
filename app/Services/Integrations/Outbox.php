@@ -5,6 +5,7 @@ namespace App\Services\Integrations;
 use App\Models\IntegrationDelivery;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Throwable;
 
 /**
@@ -30,6 +31,12 @@ final class Outbox
 
     public const GIVE_UP = 'give_up';
 
+    /** Not attempted: the platform's circuit is open. The row waits a minute and keeps its attempts (EA-2, I-04). */
+    public const PAUSED = 'paused';
+
+    /** How long a run holds a row it is sending, so a second run never sends it too (EA-2, I-05). */
+    public const CLAIM_MINUTES = 5;
+
     /** Minutes to wait before each retry. */
     public const BACKOFF = [1, 5, 15, 60, 240];
 
@@ -42,10 +49,11 @@ final class Outbox
     public function push(string $integration, ?int $teamId, string $event, string $key, array $payload): ?IntegrationDelivery
     {
         try {
-            return IntegrationDelivery::query()->create([
+            // A savepoint: on PostgreSQL a failed insert would otherwise abort the caller's whole transaction (EA-2, E-05).
+            return DB::transaction(fn () => IntegrationDelivery::query()->create([
                 'integration' => $integration, 'team_id' => $teamId, 'event' => mb_substr($event, 0, 80), 'key' => mb_substr($key, 0, 190),
                 'payload' => $payload, 'status' => 'pending', 'next_attempt_at' => Carbon::now(),
-            ]);
+            ]));
         } catch (UniqueConstraintViolationException) {
             return null; // already queued
         } catch (Throwable $e) {
@@ -61,7 +69,19 @@ final class Outbox
         $out = ['sent' => 0, 'retrying' => 0, 'given_up' => 0];
         $due = IntegrationDelivery::query()->where('status', 'pending')->where('next_attempt_at', '<=', Carbon::now())->orderBy('id')->limit($limit)->get();
         foreach ($due as $d) {
+            // Claim the row first: only the run whose update lands sends it.
+            $claimed = IntegrationDelivery::query()->whereKey($d->id)->where('status', 'pending')->where('attempts', $d->attempts)
+                ->where('next_attempt_at', '<=', Carbon::now())->update(['next_attempt_at' => Carbon::now()->addMinutes(self::CLAIM_MINUTES)]);
+            if ($claimed !== 1) {
+                continue;
+            }
             [$outcome, $status, $reason] = $this->send($d);
+            if ($outcome === self::PAUSED) {
+                $d->forceFill(['next_attempt_at' => Carbon::now()->addMinute(), 'last_error' => $reason === null ? null : mb_substr($reason, 0, 300)])->save();
+                $out['retrying']++;
+
+                continue;
+            }
             $attempts = $d->attempts + 1;
             if ($outcome === self::RETRY && $attempts > count(self::BACKOFF)) {
                 [$outcome, $reason] = [self::GIVE_UP, 'Gave up after '.$attempts.' attempts. '.$reason];

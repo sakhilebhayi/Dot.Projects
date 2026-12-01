@@ -78,7 +78,8 @@ class Status extends Component
             'analyticsSentAt' => (clone $sent)->where('status', 'sent')->max('sent_at'),
             // Exactly what today's snapshot would carry: numbers only.
             'analyticsNow' => $analytics->enabled() && filled($team->infodot_team_uuid) ? app(AnalyticsSnapshot::class)->metrics($team) : null,
-            'problems' => (clone $rows)->where(fn ($q) => $q->where('status', 'given_up')->orWhere(fn ($r) => $r->where('status', 'pending')->where('attempts', '>', 0)))->latest('id')->limit(10)->get(),
+            // Every integration's problems, not only Notify's (EA-2, I-05).
+            'problems' => IntegrationDelivery::query()->where('team_id', $team->id)->where(fn ($q) => $q->where('status', 'given_up')->orWhere(fn ($r) => $r->where('status', 'pending')->where('attempts', '>', 0)))->latest('id')->limit(10)->get(),
         ]);
     }
 }
