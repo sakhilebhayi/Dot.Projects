@@ -7,9 +7,9 @@ name: CI
 #   gates:   the PHP test suite, Pint (code style), the frontend build and a
 #            check that the build's manifest contains every entry the views ask
 #            for (the missing-manifest 500 that broke the Dot.Projects login pages on 2026-10-17).
-#   informs: composer and npm audit. Both report real advisories today; making
-#            them blocking would turn every run red until they are cleared
-#            (Dot.Agents sat red for a month that way), so they warn instead.
+#   gates:   composer audit (no advisories) and npm audit at high or critical
+#            (EA-1, 2026-12-01: both were cleared, so they now block; Dependabot
+#            opens the update PRs).
 # PHPStan is not run: the repo's tool wrapper swallows its output, so a red
 # result would carry no explanation. Add it once that is sorted.
 on:
@@ -95,10 +95,9 @@ jobs:
           PY
 
   audit:
-    name: Dependency audit (informational)
+    name: Dependency audit
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
@@ -107,23 +106,22 @@ jobs:
           tools: composer:v2
           coverage: none
       - name: Composer audit
-        continue-on-error: true
-        run: composer audit --no-interaction || echo "::warning::composer audit reports advisories (not blocking)"
+        run: composer audit --no-interaction --locked
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: npm audit
-        continue-on-error: true
-        run: npm audit --audit-level=high || echo "::warning::npm audit reports high or critical advisories (not blocking)"
+      - name: npm audit (high and critical block)
+        run: npm audit --audit-level=high
 
   gate:
     name: Quality gate (all checks must pass)
     runs-on: ubuntu-latest
-    needs: [tests, assets]
+    needs: [tests, assets, audit]
     if: always()
     steps:
       - name: Require tests and assets to have passed
         run: |
           echo "tests:  ${{ needs.tests.result }}"
           echo "assets: ${{ needs.assets.result }}"
-          [ "${{ needs.tests.result }}" = "success" ] && [ "${{ needs.assets.result }}" = "success" ]
+          echo "audit:  ${{ needs.audit.result }}"
+          [ "${{ needs.tests.result }}" = "success" ] && [ "${{ needs.assets.result }}" = "success" ] && [ "${{ needs.audit.result }}" = "success" ]

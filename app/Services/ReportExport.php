@@ -107,7 +107,8 @@ final class ReportExport
         return implode('; ', $parts).'. One row per '.$def['row'].'.';
     }
 
-    private static function csvCell(string|int|float|null $v): string|int|float|null
+    /** Text a spreadsheet would read as a formula is written as plain text (also used by the time export). */
+    public static function csvCell(string|int|float|null $v): string|int|float|null
     {
         return is_string($v) && $v !== '' && in_array($v[0], ['=', '+', '-', '@', "\t", "\r"], true) ? "'".$v : $v;
     }

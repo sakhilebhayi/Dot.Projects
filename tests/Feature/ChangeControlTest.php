@@ -116,7 +116,15 @@ class ChangeControlTest extends TestCase
         $this->get(route('projects.show', $project))->assertSee('Move go-live a week')->assertSee('Waiting on Sipho Editor');
 
         $own = $cc->addChange($project, $owner, ['title' => 'Swap the paint supplier', 'reason' => 'Price']);
-        $cc->submit($own, $owner, $owner->id);
+        try {
+            $cc->submit($own, $owner, $owner->id);
+            $this->fail('A change was sent to its own requester while someone else could approve it.');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('approver', $e->errors());
+        }
+        // Only when nobody else could approve may the requester approve their own change, and it is recorded.
+        $owner->currentTeam->users()->detach($editor);
+        $cc->submit($own->fresh(), $owner, $owner->id);
         Livewire::actingAs($owner)->test(ChangePanel::class, ['project' => $project, 'change' => $own->fresh()])->call('approve')->assertHasNoErrors();
         $this->assertTrue($own->fresh()->self_approved);
         $this->get(route('projects.changes.show', [$project, $own]))->assertSee('who also asked for it');
