@@ -491,9 +491,11 @@ final class Reporting
     {
         $items = [];
         $today = Carbon::today();
+        // One query for every project's live risks, not one per project (EA-5, P-03).
+        $byProject = ProjectRisk::query()->whereIn('project_id', $projects->pluck('id'))->whereIn('status', ProjectRisk::LIVE)->with('owner:id,name')->get()->groupBy('project_id');
         foreach ($projects as $p) {
             $matrix = RiskMatrix::forProject($p);
-            foreach ($p->risks()->whereIn('status', ProjectRisk::LIVE)->with('owner:id,name')->get() as $r) {
+            foreach ($byProject->get($p->id, collect()) as $r) {
                 $items[] = [[
                     'project' => $p->name, 'ref' => $r->ref(), 'title' => $r->title, 'category' => ucfirst((string) $r->category),
                     'status' => ProjectRisk::STATUSES[$r->status] ?? $r->status, 'owner' => $r->owner?->name, 'probability' => $r->probability, 'impact' => $r->impact,
@@ -517,8 +519,9 @@ final class Reporting
     {
         $items = [];
         $today = Carbon::today();
+        $byProject = ProjectIssue::query()->whereIn('project_id', $projects->pluck('id'))->whereIn('status', ProjectIssue::OPEN)->with('owner:id,name')->get()->groupBy('project_id');
         foreach ($projects as $p) {
-            foreach ($p->issues()->whereIn('status', ProjectIssue::OPEN)->with('owner:id,name')->get() as $i) {
+            foreach ($byProject->get($p->id, collect()) as $i) {
                 $items[] = [[
                     'project' => $p->name, 'ref' => $i->ref(), 'title' => $i->title, 'category' => ucfirst((string) $i->category),
                     'severity' => ProjectIssue::SEVERITIES[$i->severity] ?? $i->severity, 'priority' => ucfirst($i->priority),

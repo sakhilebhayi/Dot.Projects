@@ -32,6 +32,9 @@ class DashboardController extends Controller
 
     public const FINDING_ROWS = 12;
 
+    /** The list shows at most this many projects; a search or a status filter narrows it (EA-5, P-01). */
+    public const LIST_ROWS = 200;
+
     public function __invoke(Request $request): View
     {
         $search = trim((string) $request->query('search', ''));
@@ -40,18 +43,23 @@ class DashboardController extends Controller
         $user = $request->user();
         $canCreate = $user->can('create', Project::class);
 
-        $projects = Project::query()
+        $listed = Project::query()
+            ->when($search !== '', fn ($q) => $q->where('name', 'like', '%'.addcslashes($search, '%_\\').'%'))
+            ->when($statusFilter === 'archived', fn ($q) => $q->whereNotNull('archived_at'), fn ($q) => $q->whereNull('archived_at'))
+            ->when($statusFilter !== '' && array_key_exists($statusFilter, self::STATUSES), fn ($q) => $q->where('status', $statusFilter));
+        $listedTotal = (clone $listed)->count();
+
+        $projects = $listed
             ->withCount([
                 'tasks',
                 'tasks as done_tasks_count' => fn ($q) => $q->where('status', 'done'),
                 'tasks as overdue_tasks_count' => fn ($q) => $q->where('status', '!=', 'done')->whereNotNull('due_date')->whereDate('due_date', '<', $today),
             ])
-            ->with(['milestones' => fn ($q) => $q->whereNotNull('due_date')->orderBy('due_date')])
-            ->when($search !== '', fn ($q) => $q->where('name', 'like', "%{$search}%"))
-            ->when($statusFilter === 'archived', fn ($q) => $q->whereNotNull('archived_at'), fn ($q) => $q->whereNull('archived_at'))
-            ->when($statusFilter !== '' && array_key_exists($statusFilter, self::STATUSES), fn ($q) => $q->where('status', $statusFilter))
+            // Only what the page reads: each project's open, dated milestones (the next one is shown).
+            ->with(['milestones' => fn ($q) => $q->whereNotNull('due_date')->where('status', '!=', 'completed')->orderBy('due_date')->select(['id', 'project_id', 'title', 'due_date', 'status'])])
             ->orderByRaw("case status when 'completed' then 1 else 0 end")
             ->latest()
+            ->limit(self::LIST_ROWS)
             ->get();
 
         // The arrival block reads the whole business, whatever the list below is filtered to.
@@ -115,6 +123,7 @@ class DashboardController extends Controller
             'mineCount' => (clone $mine)->count(),
             'mine' => $mine->limit(5)->get(),
             'projects' => $projects,
+            'listedTotal' => $listedTotal,
             'search' => $search,
             'statusFilter' => $statusFilter,
             'statuses' => self::STATUSES,

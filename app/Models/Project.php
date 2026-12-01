@@ -123,7 +123,16 @@ class Project extends Model
     /** Everyone in the business who can see this project, by name: the people work can go to. @return Collection<int, User> */
     public function people(): Collection
     {
-        return $this->team->allUsers()->filter(fn (User $u) => $this->canBeSeenBy($u))->sortBy('name')->values();
+        // Three queries whatever the size of the business (EA-5, P-02): everyone in it can see a team project; a private
+        // one is seen by its owner, the business owner and its members (the rule in canBeSeenBy()).
+        $team = $this->team;
+        $everyone = $team->allUsers();
+        if ($this->isPrivate()) {
+            $members = DB::table('project_members')->where('project_id', $this->id)->pluck('user_id')->map(fn ($id) => (int) $id)->flip();
+            $everyone = $everyone->filter(fn (User $u) => (int) $u->id === (int) $this->owner_id || (int) $u->id === (int) $team->user_id || $members->has((int) $u->id));
+        }
+
+        return $everyone->unique('id')->sortBy('name')->values();
     }
 
     /** Whether $user may see the project $projectId, read without the scopes (policies use it). */
