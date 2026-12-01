@@ -55,6 +55,17 @@ class IntegrationsTest extends TestCase
         return ['boss' => $boss, 'ed' => $ed, 'kiln' => $kiln];
     }
 
+    public function test_the_persons_infodot_uuid_is_sent_so_notify_can_confirm_membership(): void
+    {
+        ['ed' => $ed, 'kiln' => $kiln] = $this->business();
+        $ed->forceFill(['infodot_user_uuid' => '9b2f6c1e-3d4a-4b5c-8d6e-7f8091a2b3c4'])->save();
+        Http::fake();
+
+        $ed->notify(new GovernanceNotification('risk_assigned', 'Risk given to you', 'You own R-01.', $kiln->id, 'http://localhost/projects/'.$kiln->id));
+
+        $this->assertSame(['email' => 'ed@example.test', 'user_uuid' => '9b2f6c1e-3d4a-4b5c-8d6e-7f8091a2b3c4'], IntegrationDelivery::query()->sole()->payload['recipient']);
+    }
+
     public function test_a_notice_is_queued_for_notify_with_only_its_title_project_and_link(): void
     {
         ['ed' => $ed, 'kiln' => $kiln] = $this->business();
@@ -68,6 +79,7 @@ class IntegrationsTest extends TestCase
             'business_name' => $kiln->team->name, 'project_name' => 'Kiln reline', 'title' => 'Risk given to you', 'url' => 'https://localhost/projects/'.$kiln->id.'/risks/1',
         ], $d->payload['data']);
         $this->assertSame(['email' => 'ed@example.test'], $d->payload['recipient']);
+        $this->assertArrayNotHasKey('user_uuid', $d->payload['recipient'], 'no uuid is invented for a person InfoDot never linked');
         $this->assertStringNotContainsString('Union walks out', json_encode($d->payload));
         $raw = (string) DB::table('integration_deliveries')->value('payload');
         $this->assertStringNotContainsString('ed@example.test', $raw, 'the payload is encrypted at rest');
