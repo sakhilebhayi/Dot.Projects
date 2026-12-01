@@ -11,6 +11,7 @@ use App\Models\ProjectReport;
 use App\Models\ProjectRisk;
 use App\Models\User;
 use App\Notifications\GovernanceNotification;
+use App\Support\ProjectNumbers;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -40,7 +41,7 @@ final class StatusReports
 
         return DB::transaction(function () use ($project, $by, $from, $to) {
             $r = new ProjectReport(['period_from' => $from, 'period_to' => $to]);
-            $r->forceFill(['project_id' => $project->id, 'number' => (int) ProjectReport::query()->where('project_id', $project->id)->lockForUpdate()->max('number') + 1, 'status' => 'draft', 'created_by' => $by->id])->save();
+            $r->forceFill(['project_id' => $project->id, 'number' => ProjectNumbers::next(ProjectReport::class, (int) $project->id), 'status' => 'draft', 'created_by' => $by->id])->save();
             Activity::record('report.started', $r, [], $project);
 
             return $r;

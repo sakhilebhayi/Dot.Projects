@@ -60,7 +60,10 @@ class CreateProject extends Component
      */
     private function resolveCurrentTeam(): ?Team
     {
-        return Auth::user()?->currentTeam;
+        /** @var Team|null $team */
+        $team = Auth::user()?->currentTeam;
+
+        return $team;
     }
 
     public function mount(): void

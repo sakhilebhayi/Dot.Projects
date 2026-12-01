@@ -54,7 +54,7 @@ class CheckMilestonesDueSoon extends Command
                 ->filter()
                 ->unique('id')
                 // Only people still in the business who can still see the project (EA-2, E-03).
-                ->filter(fn ($u) => $project->team !== null && $u->belongsToTeam($project->team) && $project->canBeSeenBy($u));
+                ->filter(fn ($u) => $u->belongsToTeam($project->team) && $project->canBeSeenBy($u));
 
             foreach ($recipients as $recipient) {
                 // Filtered in PHP rather than a `data->milestone_id` JSON-path query so this

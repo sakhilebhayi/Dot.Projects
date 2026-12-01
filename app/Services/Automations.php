@@ -196,7 +196,8 @@ final class Automations
             'subject_type' => $ctx['subject']->getMorphClass(), 'subject_id' => $ctx['subject']->getKey(), 'what' => mb_substr($ctx['what'], 0, 300), 'status' => 'failed', 'steps' => [],
         ]);
         try {
-            $run->save();
+            // A savepoint: on PostgreSQL a refused insert would otherwise abort any transaction around it (EA-7).
+            DB::transaction(fn () => $run->save());
         } catch (UniqueConstraintViolationException) {
             return false; // it already ran for this event or record
         }

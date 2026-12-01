@@ -46,8 +46,8 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(NotificationSent::class, [ForwardNoticesToNotify::class, 'handle']);
 
         // Business membership in the audit trail (EA-3, A-01). Removals are logged by App\Services\MembershipCleanup.
-        Event::listen(TeamMemberAdded::class, fn (TeamMemberAdded $e) => Activity::recordTeam('team.member_added', $e->team, ['user_id' => $e->user->id, 'role' => $e->team->users()->where('users.id', $e->user->id)->first()?->membership?->role]));
-        Event::listen(TeamMemberUpdated::class, fn (TeamMemberUpdated $e) => Activity::recordTeam('team.member_role_changed', $e->team, ['user_id' => $e->user->id, 'role' => ['to' => $e->team->users()->where('users.id', $e->user->id)->first()?->membership?->role]]));
+        Event::listen(TeamMemberAdded::class, fn (TeamMemberAdded $e) => Activity::recordTeam('team.member_added', $e->team, ['user_id' => $e->user->id, 'role' => DB::table('team_user')->where('team_id', $e->team->id)->where('user_id', $e->user->id)->value('role')]));
+        Event::listen(TeamMemberUpdated::class, fn (TeamMemberUpdated $e) => Activity::recordTeam('team.member_role_changed', $e->team, ['user_id' => $e->user->id, 'role' => ['to' => DB::table('team_user')->where('team_id', $e->team->id)->where('user_id', $e->user->id)->value('role')]]));
         Event::listen(InvitingTeamMember::class, fn (InvitingTeamMember $e) => Activity::recordTeam('team.member_invited', $e->team, ['role' => $e->role]));
 
         $this->rateLimits();

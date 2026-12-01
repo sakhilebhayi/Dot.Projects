@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Project;
 use App\Models\ProjectTask;
+use App\Models\Team;
 use App\Services\ProjectFacts;
 use App\Services\ProjectSummary;
 use App\Services\StatusReports;
@@ -102,7 +103,9 @@ class DashboardController extends Controller
             }
         }
 
-        $overseer = $user->currentTeam !== null && Workload::oversees($user, $user->currentTeam);
+        /** @var Team|null $current */
+        $current = $user->currentTeam;
+        $overseer = $current !== null && Workload::oversees($user, $current);
 
         return view('dashboard', [
             'ratings' => $ratings,

@@ -7,6 +7,7 @@ use App\Models\ProjectChange;
 use App\Models\ProjectDecision;
 use App\Models\User;
 use App\Notifications\GovernanceNotification;
+use App\Support\ProjectNumbers;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -275,7 +276,7 @@ final class ChangeControl
     /** @param class-string<ProjectChange|ProjectDecision> $model */
     private function next(string $model, Project $project): int
     {
-        return (int) $model::query()->where('project_id', $project->id)->lockForUpdate()->max('number') + 1;
+        return ProjectNumbers::next($model, (int) $project->id);
     }
 
     private function url(ProjectChange $change): string

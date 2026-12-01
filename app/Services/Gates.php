@@ -8,6 +8,7 @@ use App\Models\ProjectDecision;
 use App\Models\ProjectGate;
 use App\Models\User;
 use App\Notifications\GovernanceNotification;
+use App\Support\ProjectNumbers;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -38,7 +39,7 @@ final class Gates
 
         $gate = DB::transaction(function () use ($project, $by, $v, $checks) {
             $gate = new ProjectGate($v);
-            $gate->forceFill(['project_id' => $project->id, 'number' => (int) ProjectGate::query()->where('project_id', $project->id)->lockForUpdate()->max('number') + 1, 'status' => 'pending', 'created_by' => $by->id])->save();
+            $gate->forceFill(['project_id' => $project->id, 'number' => ProjectNumbers::next(ProjectGate::class, (int) $project->id), 'status' => 'pending', 'created_by' => $by->id])->save();
             foreach ($checks as $i => $body) {
                 $gate->checks()->create(['body' => $body, 'sort_order' => $i + 1]);
             }
@@ -132,7 +133,7 @@ final class Gates
         DB::transaction(function () use ($gate, $by, $outcome, $note) {
             $verb = ['passed' => 'passed', 'conditional' => 'passed with conditions', 'held' => 'held'][$outcome];
             $decision = new ProjectDecision(['title' => $gate->ref().' '.$gate->title.' '.$verb, 'context' => $gate->purpose, 'outcome' => $note !== '' ? $note : 'Every check met; passed.']);
-            $decision->forceFill(['project_id' => $gate->project_id, 'number' => (int) ProjectDecision::query()->where('project_id', $gate->project_id)->lockForUpdate()->max('number') + 1, 'status' => 'decided', 'decided_by' => $by->id, 'decided_on' => Carbon::today(), 'created_by' => $by->id])->save();
+            $decision->forceFill(['project_id' => $gate->project_id, 'number' => ProjectNumbers::next(ProjectDecision::class, (int) $gate->project_id), 'status' => 'decided', 'decided_by' => $by->id, 'decided_on' => Carbon::today(), 'created_by' => $by->id])->save();
             $gate->forceFill(['status' => $outcome, 'decision_note' => $note !== '' ? $note : null, 'decided_by' => $by->id, 'decided_at' => Carbon::now(), 'decision_id' => $decision->id])->save();
             Activity::record('gate.'.$outcome, $gate, ['decision_id' => $decision->id], $gate->project);
             Activity::record('decision.recorded', $decision, ['gate_id' => $gate->id], $gate->project);

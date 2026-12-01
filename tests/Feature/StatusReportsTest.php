@@ -90,8 +90,8 @@ class StatusReportsTest extends TestCase
         $this->assertSame(['published', 'off_track', $editor->id], [$report->status, $report->overall, $report->published_by]);
         $this->assertSame(1, $report->snapshot['issues']['critical']);
         $this->assertSame('off_track', $report->snapshot['suggestion']['rating']);
-        $this->assertSame(1, $owner->notifications()->where('data->type', 'report_published')->count());
-        $this->assertSame(0, $editor->notifications()->where('data->type', 'report_published')->count());
+        $this->assertSame(1, $owner->notifications()->get()->filter(fn ($n) => ($n->data['type'] ?? null) === 'report_published')->count());
+        $this->assertSame(0, $editor->notifications()->get()->filter(fn ($n) => ($n->data['type'] ?? null) === 'report_published')->count());
         $this->assertStringNotContainsString('recertified', Activity::query()->pluck('changes')->toJson());
 
         app(Governance::class)->addIssue($project, $owner, ['title' => 'Second failure', 'severity' => 'critical']);
