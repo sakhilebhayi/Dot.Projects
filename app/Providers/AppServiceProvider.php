@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Services\Activity;
 use App\Services\Integrations\ForwardNoticesToNotify;
 use App\Services\ProjectFacts;
 use App\Support\EssentialCron;
@@ -14,6 +15,9 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
+use Laravel\Jetstream\Events\InvitingTeamMember;
+use Laravel\Jetstream\Events\TeamMemberAdded;
+use Laravel\Jetstream\Events\TeamMemberUpdated;
 use Livewire\Livewire;
 
 class AppServiceProvider extends ServiceProvider
@@ -40,6 +44,11 @@ class AppServiceProvider extends ServiceProvider
 
         // Every in-app notice is also offered to Dot.Notify as an email event (R-34 P11a).
         Event::listen(NotificationSent::class, [ForwardNoticesToNotify::class, 'handle']);
+
+        // Business membership in the audit trail (EA-3, A-01). Removals are logged by App\Services\MembershipCleanup.
+        Event::listen(TeamMemberAdded::class, fn (TeamMemberAdded $e) => Activity::recordTeam('team.member_added', $e->team, ['user_id' => $e->user->id, 'role' => $e->team->users()->where('users.id', $e->user->id)->first()?->membership?->role]));
+        Event::listen(TeamMemberUpdated::class, fn (TeamMemberUpdated $e) => Activity::recordTeam('team.member_role_changed', $e->team, ['user_id' => $e->user->id, 'role' => ['to' => $e->team->users()->where('users.id', $e->user->id)->first()?->membership?->role]]));
+        Event::listen(InvitingTeamMember::class, fn (InvitingTeamMember $e) => Activity::recordTeam('team.member_invited', $e->team, ['role' => $e->role]));
 
         $this->rateLimits();
     }

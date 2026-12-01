@@ -18,6 +18,7 @@ use App\Models\ProjectReport;
 use App\Models\ProjectRisk;
 use App\Models\ProjectStatus;
 use App\Models\ProjectTask;
+use App\Models\Team;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
@@ -33,6 +34,18 @@ final class ActivityFeed
     public static function forProject(Project $project, int $limit = 8): array
     {
         return self::render(ActivityLine::query()->where('project_id', $project->id)->with('user')->latest('id')->limit($limit)->get());
+    }
+
+    /**
+     * The business's own history, newest first: membership, roles, rules, exports, resends and retention, with every
+     * project's line too. Shown to the business's owner and admins on the Data & Security page (EA-3, A-01).
+     *
+     * @return list<array{at: Carbon, who: string|null, text: string}>
+     */
+    public static function forTeam(Team $team, int $limit = 50, bool $businessOnly = true): array
+    {
+        return self::render(ActivityLine::query()->withoutGlobalScopes()->where('team_id', $team->id)
+            ->when($businessOnly, fn ($q) => $q->whereNull('project_id'))->with('user')->latest('id')->limit($limit)->get());
     }
 
     /**
@@ -66,6 +79,7 @@ final class ActivityFeed
         $assignees = User::query()->whereIn('id', $lines->filter(fn ($l) => in_array($l->action, ['task.assigned', 'risk.updated', 'issue.updated'], true))
             ->map(fn ($l) => $l->changes['assignee_id']['to'] ?? $l->changes['owner_id']['to'] ?? null)->filter())->pluck('name', 'id');
         $ruleNames = AutomationRule::query()->whereIn('id', $lines->map(fn ($l) => $l->changes['rule_id'] ?? $l->changes['automation_rule'] ?? null)->filter())->pluck('name', 'id');
+        $members = User::query()->whereIn('id', $lines->flatMap(fn ($l) => [$l->changes['user_id'] ?? null, $l->changes['owner_id']['to'] ?? null])->filter(fn ($v) => is_int($v) || ctype_digit((string) $v)))->pluck('name', 'id');
         $documents = ProjectDocument::query()->whereIn('id', $lines->where('subject_type', (new ProjectDocument)->getMorphClass())->pluck('subject_id'))->pluck('name', 'id');
         // A move names the project's own status when there was one (R-34 P13c), else the category; the log keeps
         // ids, never names, so a renamed status reads with its current name.
@@ -169,12 +183,32 @@ final class ActivityFeed
                 'cost.commitment_removed' => 'removed a commitment',
                 'cost.actual_removed' => 'removed an actual cost',
                 'matrix.changed' => 'set the risk matrix to '.($c['size']['to'] ?? '?').' by '.($c['size']['to'] ?? '?'),
+                'team.member_added' => 'added '.($members->get($c['user_id'] ?? 0) ?? 'someone').' to the business'.(isset($c['role']) && is_string($c['role']) ? ' as '.$c['role'] : '').(($c['source'] ?? null) === 'infodot' ? ' (from InfoDot)' : ''),
+                'team.member_removed' => 'took '.($members->get($c['user_id'] ?? 0) ?? 'someone').' out of the business',
+                'team.member_role_changed' => 'made '.($members->get($c['user_id'] ?? 0) ?? 'someone').' '.($c['role']['to'] ?? 'a member').(($c['source'] ?? null) === 'infodot' ? ' (from InfoDot)' : ''),
+                'team.member_invited' => 'invited someone to the business as '.($c['role'] ?? 'a member'),
+                'team.invitation_cancelled' => 'cancelled an invitation',
+                'project.owner_handed_over' => 'The project passed to '.($members->get($c['owner_id']['to'] ?? 0) ?? 'the business owner').(($c['reason'] ?? null) === 'account_closed' ? ' when its owner closed their account' : ' when its owner left the business'),
+                'timesheet.submitted' => 'sent a timesheet for approval',
+                'timesheet.approved' => 'approved a timesheet of '.($members->get($c['user_id'] ?? 0) ?? 'someone'),
+                'timesheet.returned' => 'returned a timesheet to '.($members->get($c['user_id'] ?? 0) ?? 'someone'),
+                'automation_rule.created' => 'created the rule “'.($ruleNames->get($c['automation_rule'] ?? 0) ?? 'deleted rule').'”',
+                'automation_rule.changed' => 'changed the rule “'.($ruleNames->get($c['automation_rule'] ?? 0) ?? 'deleted rule').'”',
+                'automation_rule.switched_on' => 'switched on the rule “'.($ruleNames->get($c['automation_rule'] ?? 0) ?? 'deleted rule').'”',
+                'automation_rule.switched_off' => 'switched off the rule “'.($ruleNames->get($c['automation_rule'] ?? 0) ?? 'deleted rule').'”',
+                'automation_rule.deleted' => 'deleted a rule',
+                'integration.resent' => 'sent a message to '.(($c['integration'] ?? '') === 'analytics' ? 'Dot.Analytics' : 'Dot.Notify').' again',
+                'integration.resent_all' => 'sent '.($c['count'] ?? 0).' unsent messages again',
+                'report.exported' => 'downloaded the '.str_replace('_', ' ', (string) ($c['report'] ?? 'a')).' report ('.strtoupper((string) ($c['format'] ?? '')).')',
+                'time.exported' => 'downloaded the time sheet ('.($c['rows'] ?? 0).' rows)',
+                'retention.applied' => 'Retention removed '.($c['activity'] ?? 0).' activity lines, '.($c['notices'] ?? 0).' read notices and '.($c['automation_runs'] ?? 0).' automation runs',
+                'retention.changed' => 'changed how long the business keeps its history',
                 default => str_replace(['.', '_'], ' ', $l->action),
             };
 
             // Lines that describe the system's own reaction read as a sentence with no person; what
             // an automation did names its rule.
-            $who = in_array($l->action, ['project.closure_proposed', 'milestone.status_changed'], true) ? null : $l->user?->name;
+            $who = in_array($l->action, ['project.closure_proposed', 'milestone.status_changed', 'project.owner_handed_over', 'retention.applied'], true) ? null : $l->user?->name;
             if (isset($c['rule_id'])) {
                 [$who, $text] = [null, 'the rule “'.($ruleNames->get($c['rule_id']) ?? 'deleted rule').'” '.$text];
             }

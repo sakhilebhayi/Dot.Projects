@@ -796,7 +796,12 @@ final class Automations
         if ($rule->isDirty() && $rule->exists) {
             $rule->created_by = $by->id; // whoever changed it last answers for it, and it runs as them
         }
+        $created = ! $rule->exists;
+        $edited = $rule->isDirty();
         $rule->save();
+        if ($created || $edited) {
+            Activity::recordTeam($created ? 'automation_rule.created' : 'automation_rule.changed', $team, ['automation_rule' => $rule->id, 'project_id' => $rule->project_id], $rule);
+        }
 
         return $rule;
     }
@@ -807,6 +812,9 @@ final class Automations
             throw ValidationException::withMessages(['rule' => 'Only someone who manages this rule can switch it on or off.']);
         }
         $rule->forceFill(['active' => $on, 'activated_at' => $on ? Carbon::now() : $rule->activated_at])->save();
+        if (($team = Team::query()->find($rule->team_id)) !== null) {
+            Activity::recordTeam($on ? 'automation_rule.switched_on' : 'automation_rule.switched_off', $team, ['automation_rule' => $rule->id], $rule);
+        }
     }
 
     public function delete(AutomationRule $rule, User $by): void
@@ -814,6 +822,11 @@ final class Automations
         if (! self::canManage($rule, $by)) {
             throw ValidationException::withMessages(['rule' => 'Only someone who manages this rule can delete it.']);
         }
+        $team = Team::query()->find($rule->team_id);
+        $id = $rule->id;
         $rule->delete();
+        if ($team !== null) {
+            Activity::recordTeam('automation_rule.deleted', $team, ['automation_rule' => $id]);
+        }
     }
 }

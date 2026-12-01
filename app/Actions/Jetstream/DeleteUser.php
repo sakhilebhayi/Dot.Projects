@@ -92,7 +92,8 @@ class DeleteUser implements DeletesUsers
 
     protected function leftWorkBehind(User $user): bool
     {
-        foreach (self::KEPT_RECORDS as $table => $column) {
+        // Audit lines in other businesses keep their author too ("Former member"), so the account is kept anonymised.
+        foreach (self::KEPT_RECORDS + ['activities' => 'user_id'] as $table => $column) {
             if (DB::table($table)->where($column, $user->id)->exists()) {
                 return true;
             }

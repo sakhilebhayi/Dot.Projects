@@ -162,6 +162,7 @@ final class TimeTracking
             throw ValidationException::withMessages(['approver' => 'Choose who approves it: someone who runs one of these projects, or the business owner.']);
         }
         $sheet->forceFill(['status' => 'submitted', 'approver_id' => $approver->id, 'submitted_at' => Carbon::now(), 'return_note' => null])->save();
+        Activity::record('timesheet.submitted', $sheet, ['week_start' => $sheet->week_start->toDateString(), 'approver_id' => $approver->id, 'minutes' => (int) $entries->sum('minutes')]);
         if ($approver->id !== $by->id) {
             $approver->notify(new GovernanceNotification('timesheet_submitted', 'A timesheet waits for your approval', $by->name.' sent their week of '.$sheet->week_start->format('j M').' ('.Duration::format((int) $entries->sum('minutes')).') for approval.', 0, route('time.index', ['week' => $sheet->week_start->toDateString(), 'approve' => $sheet->id]), $sheet->team_id));
         }
@@ -171,6 +172,7 @@ final class TimeTracking
     {
         $this->assertApprover($sheet, $by);
         $sheet->forceFill(['status' => 'approved', 'decided_by' => $by->id, 'decided_at' => Carbon::now()])->save();
+        Activity::record('timesheet.approved', $sheet, ['week_start' => $sheet->week_start->toDateString(), 'user_id' => $sheet->user_id]);
         if ($sheet->user_id !== $by->id) {
             $sheet->user->notify(new GovernanceNotification('timesheet_approved', 'Timesheet approved', $by->name.' approved your week of '.$sheet->week_start->format('j M').'.', 0, route('time.index', ['week' => $sheet->week_start->toDateString()]), $sheet->team_id));
         }
@@ -184,6 +186,7 @@ final class TimeTracking
             throw ValidationException::withMessages(['return_note' => 'Say what needs changing, in up to 2000 characters.']);
         }
         $sheet->forceFill(['status' => 'returned', 'decided_by' => $by->id, 'decided_at' => Carbon::now(), 'return_note' => $note])->save();
+        Activity::record('timesheet.returned', $sheet, ['week_start' => $sheet->week_start->toDateString(), 'user_id' => $sheet->user_id]);
         $sheet->user->notify(new GovernanceNotification('timesheet_returned', 'Timesheet returned', $by->name.' returned your week of '.$sheet->week_start->format('j M').': '.mb_strimwidth($note, 0, 140, '…'), 0, route('time.index', ['week' => $sheet->week_start->toDateString()]), $sheet->team_id));
     }
 

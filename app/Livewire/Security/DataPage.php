@@ -5,6 +5,7 @@ namespace App\Livewire\Security;
 use App\Models\RetentionPolicy;
 use App\Models\Team;
 use App\Models\User;
+use App\Services\ActivityFeed;
 use App\Services\DataRetention;
 use App\Services\Workload;
 use Illuminate\Validation\ValidationException;
@@ -75,6 +76,10 @@ class DataPage extends Component
             'policy' => $policy,
             'cspEnforced' => ! config('security.csp_report_only', false),
             'hstsDays' => intdiv((int) config('security.hsts_seconds', 0), 86400),
+            // What actually runs on this server today (EA-3): while only email and notification jobs run, retention and
+            // the app's own nightly dump are paused; the host's encrypted nightly backup still runs.
+            'retentionPaused' => (bool) config('dot_cron.essential_only'),
+            'audit' => ActivityFeed::forTeam($this->team(), 50),
         ]);
     }
 }

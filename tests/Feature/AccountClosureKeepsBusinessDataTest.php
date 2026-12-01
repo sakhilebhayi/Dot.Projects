@@ -47,7 +47,8 @@ class AccountClosureKeepsBusinessDataTest extends TestCase
         $this->assertNotNull($kept, 'the business lost its project');
         $this->assertSame($owner->id, (int) $kept->owner_id);
         $this->assertNull(Project::withoutTeamScope(fn () => Project::query()->find($mine->id)), 'the person\'s own business goes with them');
-        $this->assertNull($editor->fresh(), 'with nothing left behind, the account row is deleted');
+        // The hand-over is in that business's audit trail, so the account stays as an anonymous author (EA-3).
+        $this->assertSame('Former member', $editor->fresh()->name);
         $this->assertDatabaseHas('activities', ['project_id' => $project->id, 'action' => 'project.owner_handed_over']);
     }
 
@@ -74,6 +75,13 @@ class AccountClosureKeepsBusinessDataTest extends TestCase
         $this->assertGuest();
         $this->post('/login', ['email' => $email, 'password' => 'password']);
         $this->assertGuest();
+    }
+
+    public function test_an_account_that_left_nothing_in_other_businesses_is_deleted_outright(): void
+    {
+        $loner = User::factory()->withPersonalTeam()->create();
+        $this->close($loner);
+        $this->assertNull($loner->fresh());
     }
 
     public function test_the_database_refuses_a_raw_delete_that_would_take_business_records(): void

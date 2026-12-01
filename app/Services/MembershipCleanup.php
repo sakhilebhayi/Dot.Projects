@@ -23,6 +23,7 @@ final class MembershipCleanup
         }
 
         DB::transaction(function () use ($team, $person) {
+            Activity::recordTeam('team.member_removed', $team, ['user_id' => $person->id]);
             Project::withoutTeamScope(function () use ($team, $person) {
                 $ids = Project::query()->where('team_id', $team->id)->pluck('id');
                 DB::table('project_members')->whereIn('project_id', $ids)->where('user_id', $person->id)->delete();
