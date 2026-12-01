@@ -87,6 +87,9 @@ final class DataRetention
         if ($policy->exists) {
             $policy->forceFill(['last_run_at' => $now, 'last_removed' => $removed])->save();
         }
+        if (array_sum($removed) > 0) {
+            Activity::recordTeam('retention.applied', $team, $removed, $policy->exists ? $policy : null);
+        }
 
         return $removed;
     }

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\SavedReport;
 use App\Models\Team;
 use App\Models\User;
+use App\Services\Activity;
 use App\Services\ReportExport;
 use App\Services\Reporting;
 use Illuminate\Http\Request;
@@ -33,6 +34,7 @@ class ReportController extends Controller
             abort(404);
         }
         [$team, $me] = $this->who($request);
+        Activity::recordTeam('report.exported', $team, ['report' => $type, 'format' => $format]);
 
         return $export->download($format, $type, null, $config, $reporting->run($type, $team, $me, $config), $team, $me);
     }
@@ -43,6 +45,7 @@ class ReportController extends Controller
         [$team, $me] = $this->who($request);
         abort_unless($saved->team_id === $team->id && $saved->readableBy($me), 404);
         $config = Reporting::normalise($saved->type, $saved->config);
+        Activity::recordTeam('report.exported', $team, ['report' => $saved->type, 'format' => $format, 'saved_report_id' => $saved->id], $saved);
 
         return $export->download($format, $saved->type, $saved->name, $config, $reporting->run($saved->type, $team, $me, $config), $team, $me);
     }

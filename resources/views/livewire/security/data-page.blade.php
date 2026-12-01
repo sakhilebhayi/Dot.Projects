@@ -21,7 +21,7 @@
             </div>
             @error('retention')<p class="pg-error" role="alert">{{ $message }}</p>@enderror
             <div class="pg-actions" style="justify-content:space-between;align-items:center">
-                <span class="pg-help">@if ($saved)Saved. It applies tonight at 03:30.@elseif ($policy->last_run_at)Last applied {{ $policy->last_run_at->format('j M Y, H:i') }}: removed {{ $policy->last_removed['activity'] ?? 0 }} activity lines, {{ $policy->last_removed['notices'] ?? 0 }} read notices and {{ $policy->last_removed['automation_runs'] ?? 0 }} automation runs.@else{{ $policy->exists ? 'Applies every night at 03:30.' : 'These are the defaults. Saving makes them this business\'s choice; it applies every night at 03:30.' }}@endif</span>
+                <span class="pg-help">@if ($retentionPaused)Saved choices wait: removing old history is paused on this server for now (only email and notification jobs run), so nothing is removed yet.@elseif ($saved)Saved. It applies tonight at 03:30.@elseif ($policy->last_run_at)Last applied {{ $policy->last_run_at->format('j M Y, H:i') }}: removed {{ $policy->last_removed['activity'] ?? 0 }} activity lines, {{ $policy->last_removed['notices'] ?? 0 }} read notices and {{ $policy->last_removed['automation_runs'] ?? 0 }} automation runs.@else{{ $policy->exists ? 'Applies every night at 03:30.' : 'These are the defaults. Saving makes them this business\'s choice; it applies every night at 03:30.' }}@endif</span>
                 <button type="submit" class="pg-btn pg-btn--primary">Save</button>
             </div>
         </form>
@@ -36,8 +36,18 @@
             <dt>Browser protection</dt><dd>{{ $cspEnforced ? 'A content security policy is enforced: only this app\'s own scripts run.' : 'The content security policy is only reporting at the moment, not enforcing.' }} Pages cannot be framed by other sites.</dd>
             <dt>Connections</dt><dd>HTTPS only{{ $hstsDays ? ', with browsers told to insist on it for '.$hstsDays.' days' : '' }}. Passwords are stored as one-way hashes. Messages queued for other Dot apps are encrypted at rest.</dd>
             <dt>Rate limits</dt><dd>Per person: 300 pages a minute, 600 interactions, 20 report files and 60 document downloads. Sign-in allows 5 attempts a minute.</dd>
-            <dt>Backups</dt><dd>A copy of the database is scheduled every night at 02:45, before retention runs. Restoring from it is the next thing to be tested.</dd>
+            <dt>Backups</dt><dd>The server takes an encrypted copy of the database every night, checks it can be read back, and a copy is pulled off the server daily. Every release is preceded by a fresh, verified copy.</dd>
+            <dt>Audit trail</dt><dd>Who changed what and when is recorded for projects and for the business itself (members, roles, invitations, rules, downloads, resends). Lines cannot be edited; they go only under the retention choice above.</dd>
             <dt>Monitoring</dt><dd>Uptime monitors can watch /ready, which checks the database, cache, storage, the scheduler and the queues to other Dot apps, without revealing any business's data.</dd>
         </dl>
+    </section>
+
+    <section class="pg-card" aria-labelledby="audit-h" style="margin-top:var(--pg-gap)">
+        <div class="pg-card-head"><h2 id="audit-h">Business audit trail</h2><small>latest 50, newest first</small></div>
+        @forelse ($audit as $line)
+            <div class="pg-act"><time datetime="{{ $line['at']->toIso8601String() }}">{{ $line['at']->format('j M, H:i') }}</time><span>@if ($line['who'])<b style="font-weight:500">{{ $line['who'] }}</b> @endif{{ $line['text'] }}</span></div>
+        @empty
+            <p class="pg-help">Nothing yet. Changes to members, roles, rules, downloads and resends appear here; each project keeps its own history on its pages.</p>
+        @endforelse
     </section>
 </div>

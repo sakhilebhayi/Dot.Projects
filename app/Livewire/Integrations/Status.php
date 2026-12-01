@@ -7,6 +7,7 @@ use App\Models\Project;
 use App\Models\ProjectDocument;
 use App\Models\Team;
 use App\Models\User;
+use App\Services\Activity;
 use App\Services\Integrations\AnalyticsClient;
 use App\Services\Integrations\AnalyticsSnapshot;
 use App\Services\Integrations\FilesClient;
@@ -47,11 +48,14 @@ class Status extends Component
         $d = IntegrationDelivery::query()->where('team_id', $this->team()->id)->find($id);
         abort_if($d === null, 404);
         $outbox->again($d);
+        Activity::recordTeam('integration.resent', $this->team(), ['delivery_id' => $d->id, 'integration' => $d->integration]);
     }
 
     public function sendAllAgain(Outbox $outbox): void
     {
-        IntegrationDelivery::query()->where('team_id', $this->team()->id)->where('status', 'given_up')->get()->each(fn ($d) => $outbox->again($d));
+        $rows = IntegrationDelivery::query()->where('team_id', $this->team()->id)->where('status', 'given_up')->get();
+        $rows->each(fn ($d) => $outbox->again($d));
+        Activity::recordTeam('integration.resent_all', $this->team(), ['count' => $rows->count()]);
     }
 
     public function render(NotifyClient $notify, AnalyticsClient $analytics): View

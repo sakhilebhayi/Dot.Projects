@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Project;
 use App\Models\TimeEntry;
 use App\Models\Timesheet;
+use App\Services\Activity;
 use App\Services\ProjectSummary;
 use App\Services\ReportExport;
 use App\Services\TimeReport;
@@ -32,6 +33,7 @@ class ProjectTimeController extends Controller
         $sheets = Timesheet::query()->where('team_id', $project->team_id)->whereIn('user_id', $entries->pluck('user_id')->unique())->get()
             ->mapWithKeys(fn (Timesheet $s) => [$s->user_id.'|'.$s->week_start->toDateString() => $s->status]);
         $name = str($project->name)->slug().'-time-'.$from->toDateString().'-to-'.$to->toDateString().'.csv';
+        Activity::record('time.exported', $project, ['from' => $from->toDateString(), 'to' => $to->toDateString(), 'rows' => $entries->count()]);
 
         return response()->streamDownload(function () use ($entries, $sheets) {
             $out = fopen('php://output', 'w');

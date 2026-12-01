@@ -4,6 +4,7 @@ namespace App\Actions\Ecosystem;
 
 use App\Models\Team;
 use App\Models\User;
+use App\Services\Activity;
 use App\Services\MembershipCleanup;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -183,9 +184,14 @@ class SyncTeamsFromInfoDot
         $localRole = $this->localRole($role);
 
         if ($user->belongsToTeam($team)) {
+            $was = $team->users()->where('users.id', $user->id)->first()?->membership?->role;
             $team->users()->updateExistingPivot($user->id, ['role' => $localRole]);
+            if ($was !== $localRole) {
+                Activity::recordTeam('team.member_role_changed', $team, ['user_id' => $user->id, 'role' => ['from' => $was, 'to' => $localRole], 'source' => 'infodot']);
+            }
         } else {
             $team->users()->attach($user->id, ['role' => $localRole]);
+            Activity::recordTeam('team.member_added', $team, ['user_id' => $user->id, 'role' => $localRole, 'source' => 'infodot']);
         }
     }
 
