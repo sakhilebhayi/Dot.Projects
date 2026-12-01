@@ -53,7 +53,7 @@
                 @if ($canEdit)
                     <details class="pg-menu">
                         <summary class="pg-btn pg-btn--secondary">Set baseline</summary>
-                        <div class="pg-menu-panel" style="width:320px;padding:12px">
+                        <div class="pg-menu-panel" style="width:min(320px, calc(100vw - 32px));padding:12px">
                             <form wire:submit="setBaseline" class="pg-form" style="gap:8px">
                                 <p class="pg-help" style="margin:0">Saves today's dates as baseline {{ ($baselines->max('number') ?? 0) + 1 }}, so later changes can be measured against them.</p>
                                 <label for="sched-note" class="pg-label" style="margin:0">Note (optional)</label>

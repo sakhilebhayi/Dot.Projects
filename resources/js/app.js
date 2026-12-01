@@ -10,17 +10,41 @@ if (document.fonts?.load) {
 }
 
 // Menus inside pages (report filters and the like): <details class="pg-menu"> close on an outside click or Escape.
+const MENUS = 'details.pg-menu[open], details.pg-tpl-more[open]';
 document.addEventListener('click', (event) => {
-    document.querySelectorAll('details.pg-menu[open]').forEach((menu) => {
+    document.querySelectorAll(MENUS).forEach((menu) => {
         if (!menu.contains(event.target)) menu.removeAttribute('open');
     });
 });
 
 document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {
-        document.querySelectorAll('details.pg-menu[open]').forEach((menu) => menu.removeAttribute('open'));
+        document.querySelectorAll(MENUS).forEach((menu) => {
+            const hadFocus = menu.contains(document.activeElement);
+            menu.removeAttribute('open');
+            if (hadFocus) menu.querySelector('summary')?.focus(); // focus returns to the menu's own button
+        });
     }
 });
+
+// Something is being saved (EA-6, U-01): any Livewire round trip that takes longer than 300 ms marks its component
+// busy (aria-busy) and shows one thin line under the top bar, so a slow save never looks like nothing happened.
+// One authored signal for every screen; reduced motion gets a still line.
+const hookBusy = () => window.Livewire.hook('commit', ({ component, respond, fail }) => {
+    const root = component.el;
+    const timer = setTimeout(() => {
+        root?.setAttribute('aria-busy', 'true');
+        document.documentElement.classList.add('pg-is-busy');
+    }, 300);
+    const done = () => {
+        clearTimeout(timer);
+        root?.removeAttribute('aria-busy');
+        if (!document.querySelector('[wire\\:id][aria-busy="true"]')) document.documentElement.classList.remove('pg-is-busy');
+    };
+    respond(done);
+    fail(done);
+});
+if (window.Livewire) hookBusy(); else document.addEventListener('livewire:init', hookBusy);
 
 // The notification bell (a Livewire component around dot-ui's panel bell): a re-render (mark as read) rewrites the panel's
 // attributes, which would close it under the person's finger. Remember that it is open and put the open attributes back.
