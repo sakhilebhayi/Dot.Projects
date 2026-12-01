@@ -16,8 +16,12 @@ return [
 
     // This platform's scheduled jobs that send email or notifications (matched against the command or name).
     'essential' => [
-        // Mentions and approvals are emailed through Dot.Notify from the integrations outbox (Dot.Sheet audit E-01, 2026-11-27).
+        // The integrations outbox: every in-app notice (assignments, approvals, escalations, reminders, timesheets) is
+        // emailed through Dot.Notify from here, once the Notify secrets are set on this host (EA-2, I-01).
         'integrations:deliver',
+        // Daily reminders of milestones due in the next two days.
         'projects:check-milestones-due',
+        // Dated automation rules notify and escalate, waiting runs resume and unanswered approvals expire (EA-2, I-02).
+        'automations:sweep',
     ],
 ];

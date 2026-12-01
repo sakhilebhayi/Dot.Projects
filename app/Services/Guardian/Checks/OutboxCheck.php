@@ -6,6 +6,7 @@ use App\Http\Controllers\ReadyController;
 use App\Models\IntegrationDelivery;
 use App\Services\Guardian\CheckResult;
 use App\Services\Guardian\Contracts\GuardianCheck;
+use App\Services\Integrations\NotifyClient;
 use Illuminate\Support\Carbon;
 
 /**
@@ -38,6 +39,12 @@ class OutboxCheck implements GuardianCheck
 
         if ($givenUp > 0) {
             return CheckResult::warning('Some calls to other Dot apps were given up in the last day.', $metrics);
+        }
+
+        // An empty outbox is not a healthy one when nothing can be queued: without the Notify secrets no notice is
+        // emailed at all (EA-2, I-01).
+        if (! app(NotifyClient::class)->enabled()) {
+            return CheckResult::warning('Dot.Notify is not set up on this server, so notices are not emailed (in-app only).', $metrics + ['email' => 'off']);
         }
 
         return CheckResult::healthy('Outbox moving.', $metrics);

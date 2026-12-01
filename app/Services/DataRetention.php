@@ -72,8 +72,12 @@ final class DataRetention
         // inside a chunk never skips the rows behind it).
         $projects = Project::withoutTeamScope(fn () => Project::query()->where('team_id', $team->id)->pluck('id'))->map(fn ($id) => (int) $id)->flip();
         DB::table('notifications')->whereNotNull('read_at')->where('read_at', '<', $now->copy()->subDays($policy->notice_days))
-            ->chunkById(500, function ($rows) use ($projects, &$removed) {
-                $ids = $rows->filter(fn ($r) => $projects->has((int) (json_decode((string) $r->data, true)['project_id'] ?? 0)))->pluck('id')->all();
+            ->chunkById(500, function ($rows) use ($projects, $team, &$removed) {
+                $ids = $rows->filter(function ($r) use ($projects, $team) {
+                    $data = json_decode((string) $r->data, true) ?? [];
+
+                    return $projects->has((int) ($data['project_id'] ?? 0)) || (int) ($data['team_id'] ?? 0) === (int) $team->id;
+                })->pluck('id')->all();
                 $removed['notices'] += $ids === [] ? 0 : DB::table('notifications')->whereIn('id', $ids)->delete();
             });
 

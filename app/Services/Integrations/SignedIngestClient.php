@@ -49,7 +49,7 @@ abstract class SignedIngestClient
             return [Outbox::GIVE_UP, null, $this->name().' is not set up on this server ('.$this->setUpHint().').'];
         }
         if ($this->circuitOpen()) {
-            return [Outbox::RETRY, null, $this->name().' failed several times in a row; pausing for a minute.'];
+            return [Outbox::PAUSED, null, $this->name().' failed several times in a row; pausing for a minute.'];
         }
         try {
             $body = (string) json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);

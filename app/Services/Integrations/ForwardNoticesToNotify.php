@@ -39,9 +39,11 @@ final class ForwardNoticesToNotify
         $recipient = $event->notifiable;
         $id = (string) $event->notification->id;
         $notice = method_exists($event->notification, 'toDatabase') ? $event->notification->toDatabase($recipient) : [];
-        $project = isset($notice['project_id']) ? Project::withoutTeamScope(fn () => Project::query()->find($notice['project_id'])) : null;
-        $team = $project ? Team::query()->find($project->team_id) : null;
-        if ($id === '' || $project === null || $team === null || ! filled($team->infodot_team_uuid) || ! filled($recipient->email)) {
+        $project = ! empty($notice['project_id']) ? Project::withoutTeamScope(fn () => Project::query()->find($notice['project_id'])) : null;
+        // Business-level notices (timesheets) name their business instead of a project.
+        $teamId = $project !== null ? $project->team_id : ($notice['team_id'] ?? null);
+        $team = $teamId !== null ? Team::query()->find($teamId) : null;
+        if ($id === '' || $team === null || ! filled($team->infodot_team_uuid) || ! filled($recipient->email) || ! $recipient->belongsToTeam($team)) {
             return;
         }
         $type = preg_replace('/[^a-z0-9_]/', '', strtolower((string) ($notice['type'] ?? 'update'))) ?: 'update';
@@ -53,9 +55,9 @@ final class ForwardNoticesToNotify
             'recipient' => ['email' => $recipient->email],
             'data' => [
                 'business_name' => (string) $team->name,
-                'project_name' => (string) $project->name,
+                'project_name' => $project !== null ? (string) $project->name : 'Time and timesheets',
                 'title' => (string) ($notice['title'] ?? 'Update'),
-                'url' => preg_replace('#^http://#i', 'https://', (string) ($notice['url'] ?? route('projects.show', $project))) ?? '',
+                'url' => preg_replace('#^http://#i', 'https://', (string) ($notice['url'] ?? ($project !== null ? route('projects.show', $project) : route('time.index')))) ?? '',
             ],
             'idempotency_key' => $name.':'.$id,
         ]);

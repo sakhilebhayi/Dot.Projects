@@ -48,6 +48,10 @@ class ReadyTest extends TestCase
 
     public function test_calls_waiting_for_a_retry_are_not_a_failure_but_a_stopped_sender_is(): void
     {
+        // Without the Notify secrets the outbox check warns that no email is sent (EA-2, I-01); set them here.
+        config(['services.notify.url' => null, 'services.notify.secret' => null]);
+        $this->assertSame('warning', app(OutboxCheck::class)->run()->status());
+        config(['services.notify.url' => 'https://notify.test/api/ingest/events', 'services.notify.secret' => 's']);
         $this->delivery('pending', now()->addHours(4)->toDateTimeString());   // backing off: fine
         $this->get('/ready')->assertOk()->assertJsonPath('checks.outbox.overdue_seconds', 0);
         $this->assertSame('healthy', app(OutboxCheck::class)->run()->status());

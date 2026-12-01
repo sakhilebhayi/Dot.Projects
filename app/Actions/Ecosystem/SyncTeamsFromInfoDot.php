@@ -4,6 +4,7 @@ namespace App\Actions\Ecosystem;
 
 use App\Models\Team;
 use App\Models\User;
+use App\Services\MembershipCleanup;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -204,6 +205,7 @@ class SyncTeamsFromInfoDot
             }
 
             $team->users()->detach($user->id);
+            MembershipCleanup::left($team, $user);
 
             if ($user->current_team_id === $team->id) {
                 $user->forceFill(['current_team_id' => null])->save();

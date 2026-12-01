@@ -16,6 +16,8 @@ class GovernanceNotification extends Notification
         public string $message,
         public int $projectId,
         public string $url,
+        // Business-level notices (timesheets) carry no project; their business is named here instead (EA-2, E-05).
+        public ?int $teamId = null,
     ) {}
 
     /** @return array<int, string> */
@@ -27,6 +29,6 @@ class GovernanceNotification extends Notification
     /** @return array<string, mixed> */
     public function toDatabase(object $notifiable): array
     {
-        return ['type' => $this->type, 'title' => $this->title, 'message' => $this->message, 'project_id' => $this->projectId, 'url' => $this->url];
+        return ['type' => $this->type, 'title' => $this->title, 'message' => $this->message, 'project_id' => $this->projectId, 'url' => $this->url] + ($this->teamId !== null ? ['team_id' => $this->teamId] : []);
     }
 }
