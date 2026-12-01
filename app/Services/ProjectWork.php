@@ -14,6 +14,7 @@ use App\Models\SavedView;
 use App\Models\User;
 use App\Notifications\GovernanceNotification;
 use App\Notifications\TaskAssignedNotification;
+use App\Support\ProjectNumbers;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
@@ -232,7 +233,7 @@ final class ProjectWork
      */
     public function duplicate(Project $source, User $by, string $name): Project
     {
-        return DB::transaction(function () use ($source, $by, $name) {
+        return ProjectFacts::suspended(fn () => DB::transaction(function () use ($source, $by, $name) {
             $copy = Project::create([
                 'team_id' => $source->team_id, 'owner_id' => $by->id, 'name' => $name,
                 'description' => $source->description, 'status' => 'planning',
@@ -283,7 +284,7 @@ final class ProjectWork
             Activity::record('project.duplicated', $source, ['copy' => $copy->id]);
 
             return $copy;
-        });
+        }));
     }
 
     /** Statuses that mean work has started; a blocked task cannot move into them. */
@@ -471,7 +472,7 @@ final class ProjectWork
         return DB::transaction(function () use ($project, $by, $note) {
             $baseline = Baseline::create([
                 'project_id' => $project->id,
-                'number' => (int) Baseline::query()->where('project_id', $project->id)->max('number') + 1,
+                'number' => ProjectNumbers::next(Baseline::class, (int) $project->id),
                 'note' => $note !== null && trim($note) !== '' ? trim($note) : null,
                 'created_by' => $by->id,
             ]);

@@ -10,6 +10,7 @@ use App\Models\Timesheet;
 use App\Models\User;
 use App\Notifications\GovernanceNotification;
 use App\Support\Duration;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -78,16 +79,21 @@ final class TimeTracking
         $task = $this->task($project, $taskId);
         $this->assertWeekOpen($by, $project->team, Carbon::today());
 
-        return DB::transaction(function () use ($by, $project, $task, $note, $billable) {
-            $running = $this->running($by);
-            if ($running !== null) {
-                $this->stop($by);
-            }
-            $e = new TimeEntry(['project_id' => $project->id, 'task_id' => $task?->id, 'work_date' => Carbon::today(), 'minutes' => null, 'note' => $this->note($note), 'billable' => $billable]);
-            $e->forceFill(['team_id' => $project->team_id, 'user_id' => $by->id, 'running_since' => Carbon::now()])->save();
+        try {
+            return DB::transaction(function () use ($by, $project, $task, $note, $billable) {
+                $running = $this->running($by);
+                if ($running !== null) {
+                    $this->stop($by);
+                }
+                $e = new TimeEntry(['project_id' => $project->id, 'task_id' => $task?->id, 'work_date' => Carbon::today(), 'minutes' => null, 'note' => $this->note($note), 'billable' => $billable]);
+                $e->forceFill(['team_id' => $project->team_id, 'user_id' => $by->id, 'running_since' => Carbon::now()])->save();
 
-            return $e;
-        });
+                return $e;
+            });
+        } catch (UniqueConstraintViolationException $violation) {
+            // Another request started this person's clock at the same moment; the database allows one, so that one stands.
+            return $this->running($by) ?? throw $violation;
+        }
     }
 
     /** Stops the running timer, rounding up to the minute and never beyond a day. */

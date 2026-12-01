@@ -7,6 +7,7 @@ use App\Models\ProjectTask;
 use App\Models\Team;
 use App\Models\TimeEntry;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -30,6 +31,9 @@ final class Workload
     public const DEFAULT_MINUTES = 40 * 60;
 
     public const WEEKS = 6;
+
+    /** Most ids sent to one query (PostgreSQL binds at most 65,535 values); a property so a test can make it small. */
+    public static int $chunk = 20000;
 
     /** Who may see everyone's load and set capacity: the business owner and its admins. */
     public static function oversees(User $user, Team $team): bool
@@ -72,11 +76,23 @@ final class Workload
         $ids = $people->pluck('id');
 
         $projects = Project::withoutTeamScope(fn () => Project::query()->with('team')->where('team_id', $team->id)->whereNull('archived_at')->get())->keyBy('id');
-        $tasks = ProjectTask::query()->whereIn('project_id', $projects->keys())->whereIn('assignee_id', $ids)->where('status', '!=', 'done')->get(['id', 'project_id', 'assignee_id', 'title', 'start_date', 'due_date', 'estimate_minutes']);
-        $logged = TimeEntry::query()->whereIn('task_id', $tasks->pluck('id'))->whereNull('running_since')->selectRaw('task_id, sum(minutes) as m')->groupBy('task_id')->pluck('m', 'task_id');
-        $lastWeek = TimeEntry::query()->where('team_id', $team->id)->whereIn('user_id', $ids)->whereNull('running_since')
-            ->whereDate('work_date', '>=', $monday->copy()->subWeek()->toDateString())->whereDate('work_date', '<=', $monday->copy()->subDay()->toDateString())
-            ->selectRaw('user_id, sum(minutes) as m')->groupBy('user_id')->pluck('m', 'user_id');
+        // Lists of ids go to the database in chunks: one query binds at most 65,535 values on PostgreSQL (EA-8a, L3).
+        $tasks = new EloquentCollection;
+        foreach ($projects->keys()->chunk(self::$chunk) as $projectChunk) {
+            foreach ($ids->chunk(self::$chunk) as $idChunk) {
+                $tasks = $tasks->concat(ProjectTask::query()->whereIn('project_id', $projectChunk)->whereIn('assignee_id', $idChunk)->where('status', '!=', 'done')->get(['id', 'project_id', 'assignee_id', 'title', 'start_date', 'due_date', 'estimate_minutes']));
+            }
+        }
+        $logged = collect();
+        foreach ($tasks->pluck('id')->chunk(self::$chunk) as $taskChunk) {
+            $logged = $logged->union(TimeEntry::query()->whereIn('task_id', $taskChunk)->whereNull('running_since')->selectRaw('task_id, sum(minutes) as m')->groupBy('task_id')->pluck('m', 'task_id'));
+        }
+        $lastWeek = collect();
+        foreach ($ids->chunk(self::$chunk) as $idChunk) {
+            $lastWeek = $lastWeek->union(TimeEntry::query()->where('team_id', $team->id)->whereIn('user_id', $idChunk)->whereNull('running_since')
+                ->whereDate('work_date', '>=', $monday->copy()->subWeek()->toDateString())->whereDate('work_date', '<=', $monday->copy()->subDay()->toDateString())
+                ->selectRaw('user_id, sum(minutes) as m')->groupBy('user_id')->pluck('m', 'user_id'));
+        }
         $visible = $projects->map(fn (Project $p) => $p->canBeSeenBy($viewer));
         // Looked up by id and by person once: scanning the whole task list inside the loops below made a
         // business with a few thousand open tasks take seconds (R-34 P12c load test).
