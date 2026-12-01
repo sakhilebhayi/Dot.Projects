@@ -38,10 +38,18 @@ final class ProjectFacts
     /** @var array<int, string> project id => stamp, for the projects primed in this request */
     private array $stamps = [];
 
+    /** @var array{projects: array<int, true>, teams: array<int, true>}|null the bumps held back inside suspended(), or null when none is open */
+    private static ?array $held = null;
+
     /** Moves the change counters of these projects on. */
     public static function bump(int ...$projectIds): void
     {
         foreach (array_unique($projectIds) as $id) {
+            if (self::$held !== null) {
+                self::$held['projects'][$id] = true;
+
+                continue;
+            }
             self::increment('pfacts:ver:'.$id);
         }
     }
@@ -49,7 +57,42 @@ final class ProjectFacts
     /** Moves a business's counter on: something every project's money reads from changed (rates, approved time). */
     public static function bumpTeam(int $teamId): void
     {
+        if (self::$held !== null) {
+            self::$held['teams'][$teamId] = true;
+
+            return;
+        }
         self::increment('pfacts:team:'.$teamId);
+    }
+
+    /**
+     * Runs a bulk job (duplicating a project, applying a template) that saves hundreds of rows, and moves each
+     * project's and business's counter on once at the end instead of two or three cache queries per saved row
+     * (EA-8a, M10). Nested calls join the outer one. Call it around the transaction, so readers cannot keep
+     * facts from before the commit once the counters move.
+     *
+     * @template T
+     *
+     * @param  callable(): T  $work
+     * @return T
+     */
+    public static function suspended(callable $work): mixed
+    {
+        if (self::$held !== null) {
+            return $work();
+        }
+        self::$held = ['projects' => [], 'teams' => []];
+        try {
+            return $work();
+        } finally {
+            /** @var array{projects: array<int, true>, teams: array<int, true>} $held */
+            $held = self::$held;
+            self::$held = null;
+            self::bump(...array_keys($held['projects']));
+            foreach (array_keys($held['teams']) as $team) {
+                self::bumpTeam($team);
+            }
+        }
     }
 
     private static function increment(string $key): void
@@ -138,14 +181,17 @@ final class ProjectFacts
     {
         $key = 'pmoney:v'.self::VERSION.':'.$project->id.':'.$this->stamp($project);
 
-        return Cache::remember($key, self::TTL, function () use ($project) {
+        // A project with no budget is kept as false: a cache will not keep null, so it was looked up on every read (EA-8a, M4).
+        $kept = Cache::remember($key, self::TTL, function () use ($project) {
             if (! $project->budgetLines()->exists()) {
-                return null;
+                return false;
             }
             $total = app(CostLedger::class)->ledger($project)['total'];
 
             return ['total' => $total, 'ev' => app(EarnedValue::class)->compute($project, null, $total)];
         });
+
+        return $kept === false ? null : $kept;
     }
 
     /** Forgets the stamps worked out in this request (after a write, or between test steps). */

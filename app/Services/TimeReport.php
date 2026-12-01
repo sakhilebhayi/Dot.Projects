@@ -63,6 +63,28 @@ final class TimeReport
     }
 
     /**
+     * entries() for many projects in a fixed number of queries (EA-8a, M4): for each project, every stopped entry in the
+     * period and those in approved weeks.
+     *
+     * @param  Collection<int, Project>  $projects
+     * @return array<int, array{all: Collection<int, TimeEntry>, approved: Collection<int, TimeEntry>}> keyed by project id
+     */
+    public function entriesForProjects(Collection $projects, Carbon $from, Carbon $to): array
+    {
+        $entries = TimeEntry::query()->whereIn('project_id', $projects->pluck('id'))->whereNull('running_since')
+            ->whereDate('work_date', '>=', $from->toDateString())->whereDate('work_date', '<=', $to->toDateString())
+            ->with(['user:id,name', 'task:id,title'])->orderBy('work_date')->orderBy('id')->get();
+        $approved = $entries->isEmpty() ? collect() : Timesheet::query()->whereIn('team_id', $projects->pluck('team_id')->unique())->where('status', 'approved')->whereIn('user_id', $entries->pluck('user_id')->unique())->get()
+            ->map(fn (Timesheet $s) => $s->team_id.'|'.$s->user_id.'|'.$s->week_start->toDateString())->flip();
+        $out = [];
+        foreach ($entries->groupBy('project_id') as $projectId => $all) {
+            $out[(int) $projectId] = ['all' => $all->values(), 'approved' => $all->filter(fn (TimeEntry $e) => $approved->has($e->team_id.'|'.$e->user_id.'|'.TimeTracking::weekStart($e->work_date)->toDateString()))->values()];
+        }
+
+        return $out;
+    }
+
+    /**
      * @return array{total: int, billable: int, count: int, people: int,
      *   byTask: list<array{task: string|null, minutes: int, billable: int}>,
      *   byPerson: list<array{name: string, minutes: int, billable: int}>,

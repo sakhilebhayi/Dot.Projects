@@ -95,6 +95,37 @@ class DataRetentionTest extends TestCase
         $this->assertSame(3, DB::table('notifications')->count());
     }
 
+    public function test_the_nightly_prune_scans_notifications_once_for_many_businesses_and_keeps_each_period(): void
+    {
+        $retention = app(DataRetention::class);
+        $retention->set($this->team, $this->owner, null, 30, 365);              // 30 days
+        $this->notice($this->owner, $this->project->id, '2026-10-01');          // goes
+        $expected = 1;
+        foreach (range(1, 5) as $i) {
+            $other = User::factory()->withPersonalTeam()->create();
+            $project = Project::create(['team_id' => $other->currentTeam->id, 'owner_id' => $other->id, 'name' => 'P'.$i, 'status' => 'active']);
+            if ($i % 2 === 0) {
+                $retention->set($other->currentTeam, $other, null, 365, 365);   // keeps a year: 2026-10-01 stays
+            } else {
+                $this->notice($other, $project->id, '2026-10-01');              // default 180 days: stays
+                $this->notice($other, $project->id, '2026-04-01');              // older than 180 days: goes
+                $expected++;
+            }
+            $this->notice($other, $project->id, '2026-10-01');
+        }
+        $before = DB::table('notifications')->count();
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $total = $retention->pruneAll();
+        $scans = collect(DB::getQueryLog())->filter(fn ($q) => str_starts_with($q['query'], 'select') && str_contains($q['query'], 'from "notifications"'))->count();
+        DB::disableQueryLog();
+
+        $this->assertSame($expected, $total['notices']);
+        $this->assertSame($before - $expected, DB::table('notifications')->count());
+        $this->assertLessThanOrEqual(2, $scans);
+    }
+
     public function test_finished_automation_runs_go_and_waiting_ones_stay(): void
     {
         app(DataRetention::class)->set($this->team, $this->owner, null, 180, 90);

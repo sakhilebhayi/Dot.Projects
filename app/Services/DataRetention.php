@@ -56,8 +56,58 @@ final class DataRetention
         return $policy;
     }
 
-    /** @return array{activity: int, notices: int, automation_runs: int} what was removed for this business */
-    public function prune(Team $team, ?Carbon $now = null): array
+    /**
+     * Removes read notices older than each business's own period, scanning the notifications table once however many
+     * businesses there are. notifications.data is a text column (a JSON operator on it fails on PostgreSQL), so each
+     * row is matched to its business in PHP, a chunk at a time (by id, so deleting inside a chunk never skips the
+     * rows behind it). A notice belongs to the business of its project, or the one named in its own data.
+     *
+     * @param  array<int, int>  $days  team id => days a read notice is kept
+     * @return array<int, int> team id => notices removed
+     */
+    private function pruneNotices(array $days, Carbon $now, bool $allTeams): array
+    {
+        $removed = array_fill_keys(array_keys($days), 0);
+        if ($days === []) {
+            return $removed;
+        }
+        $projectTeam = Project::withoutTeamScope(function () use ($days, $allTeams) {
+            $q = DB::table('projects');
+            if (! $allTeams) {
+                $q->whereIn('team_id', array_keys($days));
+            }
+
+            return $q->pluck('team_id', 'id');
+        });
+        $cutoff = fn (int $team) => $now->copy()->subDays($days[$team]);
+        DB::table('notifications')->whereNotNull('read_at')->where('read_at', '<', $now->copy()->subDays(min($days)))
+            ->chunkById(500, function ($rows) use ($projectTeam, $days, $cutoff, &$removed) {
+                $ids = [];
+                foreach ($rows as $r) {
+                    $data = json_decode((string) $r->data, true) ?? [];
+                    $teams = array_filter([$projectTeam[(int) ($data['project_id'] ?? 0)] ?? null, (int) ($data['team_id'] ?? 0) ?: null]);
+                    foreach ($teams as $team) {
+                        $team = (int) $team;
+                        if (isset($days[$team]) && Carbon::parse($r->read_at)->lt($cutoff($team))) {
+                            $ids[] = $r->id;
+                            $removed[$team]++;
+                            break;
+                        }
+                    }
+                }
+                if ($ids !== []) {
+                    DB::table('notifications')->whereIn('id', $ids)->delete();
+                }
+            });
+
+        return $removed;
+    }
+
+    /**
+     * @param  int|null  $notices  notices already removed for this business by a scan shared with the others (pruneAll)
+     * @return array{activity: int, notices: int, automation_runs: int} what was removed for this business
+     */
+    public function prune(Team $team, ?Carbon $now = null, ?int $notices = null): array
     {
         $now ??= Carbon::now();
         $policy = $this->policy($team);
@@ -67,19 +117,7 @@ final class DataRetention
             $removed['activity'] = DB::table('activities')->where('team_id', $team->id)->where('created_at', '<', $now->copy()->subMonths($policy->activity_months))->delete();
         }
 
-        // notifications.data is a text column (a JSON operator on it fails on PostgreSQL), so read notices
-        // are matched to the business's projects in PHP, a chunk at a time (by id, so deleting
-        // inside a chunk never skips the rows behind it).
-        $projects = Project::withoutTeamScope(fn () => Project::query()->where('team_id', $team->id)->pluck('id'))->map(fn ($id) => (int) $id)->flip();
-        DB::table('notifications')->whereNotNull('read_at')->where('read_at', '<', $now->copy()->subDays($policy->notice_days))
-            ->chunkById(500, function ($rows) use ($projects, $team, &$removed) {
-                $ids = $rows->filter(function ($r) use ($projects, $team) {
-                    $data = json_decode((string) $r->data, true) ?? [];
-
-                    return $projects->has((int) ($data['project_id'] ?? 0)) || (int) ($data['team_id'] ?? 0) === (int) $team->id;
-                })->pluck('id')->all();
-                $removed['notices'] += $ids === [] ? 0 : DB::table('notifications')->whereIn('id', $ids)->delete();
-            });
+        $removed['notices'] = $notices ?? $this->pruneNotices([$team->id => (int) $policy->notice_days], $now, false)[$team->id];
 
         $removed['automation_runs'] = AutomationRun::query()->where('team_id', $team->id)->whereIn('status', ['done', 'skipped', 'failed'])
             ->where('updated_at', '<', $now->copy()->subDays($policy->automation_days))->delete();
@@ -97,9 +135,18 @@ final class DataRetention
     /** @return array{teams: int, activity: int, notices: int, automation_runs: int} */
     public function pruneAll(?Carbon $now = null): array
     {
+        $now ??= Carbon::now();
         $total = ['teams' => 0, 'activity' => 0, 'notices' => 0, 'automation_runs' => 0];
+        $days = [];
+        foreach (Team::query()->pluck('id') as $id) {
+            $days[(int) $id] = self::DEFAULTS['notice_days'];
+        }
+        foreach (RetentionPolicy::query()->get(['team_id', 'notice_days']) as $p) {
+            $days[(int) $p->team_id] = (int) $p->notice_days;
+        }
+        $notices = $this->pruneNotices($days, $now, true);
         foreach (Team::query()->orderBy('id')->cursor() as $team) {
-            foreach ($this->prune($team, $now) as $k => $n) {
+            foreach ($this->prune($team, $now, $notices[$team->id] ?? 0) as $k => $n) {
                 $total[$k] += $n;
             }
             $total['teams']++;

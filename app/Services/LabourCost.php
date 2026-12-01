@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Models\Project;
 use App\Models\Team;
-use App\Models\TimeEntry;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -65,21 +64,34 @@ final class LabourCost
     public function forProject(Project $project): array
     {
         $rates = $this->rates($project->team);
-        $entries = app(TimeReport::class)->entries($project, Carbon::parse('2000-01-01'), Carbon::today(), true);
+        // Aggregated in the database (EA-8a, M5): one row per person, day and entry length with how many entries share
+        // it. The rounding is per entry, round(minutes * rate / 60), so it is applied to one entry of each row and
+        // multiplied by the count; that gives exactly what summing entry by entry gave.
+        $rows = DB::table('time_entries')->where('project_id', $project->id)->whereNull('running_since')
+            ->whereDate('work_date', '>=', '2000-01-01')->whereDate('work_date', '<=', Carbon::today()->toDateString())
+            ->groupBy('user_id', 'work_date', 'minutes')->selectRaw('user_id, work_date, minutes, count(*) as n')->orderBy('work_date')->orderBy('user_id')->get();
+        if ($rows->isNotEmpty()) {
+            $approvedBy = DB::table('timesheets')->where('team_id', $project->team_id)->where('status', 'approved')->whereIn('user_id', $rows->pluck('user_id')->unique()->values())->get(['user_id', 'week_start'])
+                ->map(fn ($t) => $t->user_id.'|'.Carbon::parse($t->week_start)->toDateString())->flip();
+            $rows = $rows->filter(fn ($r) => $approvedBy->has($r->user_id.'|'.TimeTracking::weekStart(Carbon::parse($r->work_date))->toDateString()))->values();
+        }
+        $names = $rows->isEmpty() ? collect() : DB::table('users')->whereIn('id', $rows->pluck('user_id')->unique()->values())->pluck('name', 'id');
         $people = [];
         $cents = 0;
         $unpriced = 0;
-        foreach ($entries as $e) {
-            /** @var TimeEntry $e */
-            $rate = self::rateOn($rates, $e->user_id, $e->work_date);
-            $p = &$people[$e->user_id];
-            $p ??= ['name' => (string) $e->user->name, 'minutes' => 0, 'cents' => 0, 'unpriced' => 0];
-            $p['minutes'] += (int) $e->minutes;
+        $total = 0;
+        foreach ($rows as $r) {
+            $minutes = (int) $r->minutes * (int) $r->n;
+            $rate = self::rateOn($rates, (int) $r->user_id, Carbon::parse($r->work_date));
+            $p = &$people[$r->user_id];
+            $p ??= ['name' => (string) ($names[$r->user_id] ?? ''), 'minutes' => 0, 'cents' => 0, 'unpriced' => 0];
+            $p['minutes'] += $minutes;
+            $total += $minutes;
             if ($rate === null) {
-                $p['unpriced'] += (int) $e->minutes;
-                $unpriced += (int) $e->minutes;
+                $p['unpriced'] += $minutes;
+                $unpriced += $minutes;
             } else {
-                $c = (int) round($e->minutes * $rate / 60);
+                $c = (int) round((int) $r->minutes * $rate / 60) * (int) $r->n;
                 $p['cents'] += $c;
                 $cents += $c;
             }
@@ -87,6 +99,6 @@ final class LabourCost
         }
         usort($people, fn ($a, $b) => $b['minutes'] <=> $a['minutes']);
 
-        return ['cents' => $cents, 'minutes' => (int) $entries->sum('minutes'), 'unpriced' => $unpriced, 'people' => $people];
+        return ['cents' => $cents, 'minutes' => $total, 'unpriced' => $unpriced, 'people' => $people];
     }
 }
