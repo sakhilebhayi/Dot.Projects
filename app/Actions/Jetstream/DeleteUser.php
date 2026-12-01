@@ -61,9 +61,7 @@ class DeleteUser implements DeletesUsers
     {
         $user->teams()->detach();
 
-        $user->ownedTeams->each(function (Team $team) {
-            $this->deletesTeams->delete($team);
-        });
+        $user->ownedTeams->each(fn ($team) => $this->deletesTeams->delete($team));
     }
 
     /** Projects the person owns in other businesses pass to each business's owner. */
@@ -71,13 +69,13 @@ class DeleteUser implements DeletesUsers
     {
         Project::withoutTeamScope(fn () => Project::query()->where('owner_id', $user->id)->with('team')->get())
             ->each(function (Project $project) use ($user) {
-                $to = $project->team?->user_id;
-                if ($to === null || (int) $to === (int) $user->id) {
+                $to = (int) $project->team->user_id;
+                if ($to === (int) $user->id) {
                     return;
                 }
                 Project::withoutTeamScope(function () use ($project, $user, $to) {
                     $project->forceFill(['owner_id' => $to])->save();
-                    Activity::record('project.owner_handed_over', $project, ['owner_id' => ['from' => $user->id, 'to' => (int) $to], 'reason' => 'account_closed']);
+                    Activity::record('project.owner_handed_over', $project, ['owner_id' => ['from' => $user->id, 'to' => $to], 'reason' => 'account_closed']);
                 });
             });
     }

@@ -10,6 +10,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\Attributes\Group;
 use Tests\TestCase;
 
 /**
@@ -61,6 +62,7 @@ class PerformanceBudgetTest extends TestCase
         return $n;
     }
 
+    #[Group('timing')]
     public function test_the_workload_of_thousands_of_open_tasks_is_quick(): void
     {
         $team = $this->owner->currentTeam;

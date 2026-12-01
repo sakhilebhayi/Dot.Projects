@@ -7,6 +7,7 @@ use App\Models\ProjectIssue;
 use App\Models\ProjectRisk;
 use App\Models\User;
 use App\Notifications\GovernanceNotification;
+use App\Support\ProjectNumbers;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -252,7 +253,7 @@ final class Governance
     /** @param class-string<ProjectRisk|ProjectIssue> $model */
     private function next(string $model, Project $project): int
     {
-        return (int) $model::query()->where('project_id', $project->id)->lockForUpdate()->max('number') + 1;
+        return ProjectNumbers::next($model, (int) $project->id);
     }
 
     /**

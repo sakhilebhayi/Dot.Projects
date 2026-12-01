@@ -90,7 +90,7 @@ class GovernanceTest extends TestCase
         $first = ProjectRisk::query()->where('number', 1)->sole();
         $this->assertSame(['R-01', 20, 'critical'], [$first->ref(), $first->score(), $first->band(RiskMatrix::forProject($project))]);
         $this->assertSame('R-02', ProjectRisk::query()->where('number', 2)->sole()->ref());
-        $this->assertSame(1, $owner->notifications()->where('data->type', 'risk_assigned')->count(), 'the owner hears they own it');
+        $this->assertSame(1, $owner->notifications()->get()->filter(fn ($n) => ($n->data['type'] ?? null) === 'risk_assigned')->count(), 'the owner hears they own it');
 
         Livewire::actingAs($editor)->test(RiskRegister::class, ['project' => $project])->set('title', 'Bad')->set('probability', '6')->set('impact', '1')->call('add')->assertHasErrors('probability');
         $stranger = User::factory()->withPersonalTeam()->create();
@@ -129,7 +129,7 @@ class GovernanceTest extends TestCase
         $panel->call('escalate')->assertHasErrors('escalation');
         $panel->set('escalationNote', 'Need approval to book a standby crane')->call('escalate')->assertHasNoErrors();
         $this->assertNotNull($risk->fresh()->escalated_at);
-        $note = $owner->notifications()->where('data->type', 'risk_escalated')->sole();
+        $note = $owner->notifications()->get()->filter(fn ($n) => ($n->data['type'] ?? null) === 'risk_escalated')->sole();
         $this->assertStringContainsString('R-01', $note->data['message']);
         $this->actingAs($owner)->get(route('projects.risks', $project))->assertSee('Escalated by Sipho Editor');
         $this->actingAs($owner)->get(route('projects.show', $project))->assertSee('Governance')->assertSee('Crane fails inspection')->assertSee('Escalated');

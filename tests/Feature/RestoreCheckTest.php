@@ -14,6 +14,14 @@ class RestoreCheckTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        if (config('database.default') !== 'sqlite') {
+            $this->markTestSkipped('These checks compare two SQLite copies; the PostgreSQL run covers the app itself.');
+        }
+    }
+
     private function delivery(int $i): IntegrationDelivery
     {
         return IntegrationDelivery::query()->forceCreate(['integration' => 'notify', 'event' => 'projects.drill', 'key' => "d{$i}", 'payload' => ['n' => $i], 'status' => 'sent']);

@@ -127,7 +127,8 @@ Route::middleware([
 Route::get('/up/scheduler', SchedulerProbeController::class)->name('up.scheduler');
 
 // Public readiness for uptime monitors (R-34 P12b): checks and ages only, never data.
-Route::get('/ready', ReadyController::class)->name('ready');
+// Throttled (EA-7, O-05): it writes the cache and scans migrations on every hit; uptime monitors call it once a minute.
+Route::get('/ready', ReadyController::class)->middleware('throttle:60,1')->name('ready');
 
 // Guardian observability report for Dot.Brain (dot-guardian/v1): operational
 // detail, so behind a bearer token (fails closed with 503 when none is

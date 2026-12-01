@@ -184,7 +184,7 @@ class SyncTeamsFromInfoDot
         $localRole = $this->localRole($role);
 
         if ($user->belongsToTeam($team)) {
-            $was = $team->users()->where('users.id', $user->id)->first()?->membership?->role;
+            $was = DB::table('team_user')->where('team_id', $team->id)->where('user_id', $user->id)->value('role');
             $team->users()->updateExistingPivot($user->id, ['role' => $localRole]);
             if ($was !== $localRole) {
                 Activity::recordTeam('team.member_role_changed', $team, ['user_id' => $user->id, 'role' => ['from' => $was, 'to' => $localRole], 'source' => 'infodot']);

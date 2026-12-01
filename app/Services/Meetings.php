@@ -8,6 +8,7 @@ use App\Models\ProjectDecision;
 use App\Models\ProjectMeeting;
 use App\Models\User;
 use App\Notifications\GovernanceNotification;
+use App\Support\ProjectNumbers;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -28,7 +29,7 @@ final class Meetings
 
         return DB::transaction(function () use ($project, $by, $v) {
             $m = new ProjectMeeting($v);
-            $m->forceFill(['project_id' => $project->id, 'number' => (int) ProjectMeeting::query()->where('project_id', $project->id)->lockForUpdate()->max('number') + 1, 'created_by' => $by->id])->save();
+            $m->forceFill(['project_id' => $project->id, 'number' => ProjectNumbers::next(ProjectMeeting::class, (int) $project->id), 'created_by' => $by->id])->save();
             $m->attendees()->sync([$by->id]);
             Activity::record('meeting.added', $m, ['kind' => $m->kind], $project);
 
@@ -88,7 +89,7 @@ final class Meetings
 
         $action = DB::transaction(function () use ($project, $by, $v, $meeting) {
             $a = new ProjectAction($v);
-            $a->forceFill(['project_id' => $project->id, 'number' => (int) ProjectAction::query()->where('project_id', $project->id)->lockForUpdate()->max('number') + 1, 'status' => 'open', 'meeting_id' => $meeting?->id, 'created_by' => $by->id])->save();
+            $a->forceFill(['project_id' => $project->id, 'number' => ProjectNumbers::next(ProjectAction::class, (int) $project->id), 'status' => 'open', 'meeting_id' => $meeting?->id, 'created_by' => $by->id])->save();
             Activity::record('action.added', $a, ['meeting_id' => $meeting?->id], $project);
 
             return $a;

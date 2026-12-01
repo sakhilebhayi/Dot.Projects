@@ -56,7 +56,7 @@ class GatesMeetingsTest extends TestCase
         Livewire::actingAs($editor)->test(GateList::class, ['project' => $project])->assertSet('title', 'Ready to execute')->set('approver', (string) $owner->id)->set('due', '2026-11-20')->call('add')->assertRedirect();
         $gate = ProjectGate::query()->sole();
         $this->assertSame(['G1', 5, 'pending'], [$gate->ref(), $gate->checks()->count(), $gate->status]);
-        $this->assertSame(1, $owner->notifications()->where('data->type', 'gate_approver')->count());
+        $this->assertSame(1, $owner->notifications()->get()->filter(fn ($n) => ($n->data['type'] ?? null) === 'gate_approver')->count());
 
         $checks = $gate->checks()->get();
         Livewire::actingAs($viewer)->test(GatePanel::class, ['project' => $project, 'gate' => $gate])->call('toggleCheck', $checks[0]->id)->assertForbidden();
@@ -121,7 +121,7 @@ class GatesMeetingsTest extends TestCase
         $panel->set('actionTitle', 'Confirm crane booking')->set('actionOwner', (string) $owner->id)->set('actionDue', '2026-11-05')->call('addAction')->assertHasNoErrors();
         $action = ProjectAction::query()->sole();
         $this->assertSame(['A-01', $m->id, $owner->id], [$action->ref(), $action->meeting_id, $action->owner_id]);
-        $this->assertSame(1, $owner->notifications()->where('data->type', 'action_assigned')->count());
+        $this->assertSame(1, $owner->notifications()->get()->filter(fn ($n) => ($n->data['type'] ?? null) === 'action_assigned')->count());
 
         $this->actingAs($owner)->get(route('projects.meetings.show', [$project, $m]))->assertOk()->assertSee('wrote the minutes of M-01')->assertSee('Hire a standby crane')->assertSee('Confirm crane booking');
         $this->actingAs($owner)->get(route('projects.meetings', $project))->assertSee('Steering committee');

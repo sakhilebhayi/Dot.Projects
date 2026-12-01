@@ -71,6 +71,10 @@ jobs:
           CONFIRM: ${{ github.event.inputs.confirm }}
           MIGRATE_INPUT: ${{ github.event.inputs.migrate }}
         run: |
+          # Production runs main only (EA-7, O-01): a dispatch from any other branch is refused.
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::Deploys run from main only (this run is on $GITHUB_REF)."; exit 1
+          fi
           case "$CONFIRM" in
             deploy|adopt) ;;
             *) echo '::error::Confirmation input must be exactly "deploy" or "adopt" -- aborting.'; exit 1 ;;
@@ -155,6 +159,7 @@ jobs:
               DEPLOY_PATH="$APP_PATH" \
               MODE="${{ needs.confirm.outputs.mode }}" \
               MIGRATE="${{ needs.confirm.outputs.migrate }}" \
+              SHA="${{ github.sha }}" \
               REPO_URL="$REPO_URL" \
               'bash -s' <<'DEPLOY'
           set -euo pipefail
@@ -237,8 +242,15 @@ jobs:
             fi
             echo "== Current release: $(git rev-parse --short HEAD)"
             git fetch -q origin main
+            # The host gets exactly the commit CI tested and the frontend was built from (EA-7, O-01), never whatever
+            # main has moved to since; it must be on main.
+            git merge-base --is-ancestor "$SHA" origin/main || { echo "::error::$SHA is not on main; refusing to deploy it."; exit 1; }
+            # A database copy before anything changes (EA-7, O-02): a migration can be undone from it. A failure stops
+            # the deploy here, before maintenance mode, with the site still serving the previous release.
+            $PHP artisan projects:backup-database --keep=14
             $PHP artisan down --retry=30 || true
-            git reset --hard origin/main
+            git reset --hard "$SHA"
+            [ "$(git rev-parse HEAD)" = "$SHA" ] || { echo "::error::HEAD is not $SHA after the reset."; exit 1; }
           fi
           echo "== Code: $(git rev-parse --short HEAD)"
 

@@ -3,6 +3,7 @@
 namespace App\Livewire\Teams;
 
 use App\Services\Activity;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Laravel\Jetstream\Http\Livewire\TeamMemberManager as JetstreamTeamMemberManager;
 
@@ -19,7 +20,7 @@ class TeamMemberManager extends JetstreamTeamMemberManager
 {
     public function cancelTeamInvitation($invitationId)
     {
-        Gate::forUser($this->user)->authorize('removeTeamMember', $this->team);
+        Gate::forUser(Auth::user())->authorize('removeTeamMember', $this->team);
 
         parent::cancelTeamInvitation($invitationId);
         Activity::recordTeam('team.invitation_cancelled', $this->team, ['invitation_id' => (int) $invitationId]);
@@ -27,7 +28,7 @@ class TeamMemberManager extends JetstreamTeamMemberManager
 
     public function manageRole($userId)
     {
-        Gate::forUser($this->user)->authorize('updateTeamMember', $this->team);
+        Gate::forUser(Auth::user())->authorize('updateTeamMember', $this->team);
 
         parent::manageRole($userId);
     }

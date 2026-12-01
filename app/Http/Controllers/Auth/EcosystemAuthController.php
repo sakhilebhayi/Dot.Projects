@@ -130,7 +130,7 @@ class EcosystemAuthController extends Controller
                 );
             }
 
-            if ($user && $identity) {
+            if ($user) {
                 $syncTeams($user, $identity);
                 $personalEntitled = SyncTeamsFromInfoDot::personalEntitled($identity);
             }

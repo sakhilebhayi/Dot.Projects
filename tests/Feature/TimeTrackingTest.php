@@ -143,7 +143,8 @@ class TimeTrackingTest extends TestCase
         Livewire::actingAs($worker)->test(MyWeek::class)->set('approver', (string) $pm->id)->call('submit')->assertHasNoErrors();
         $sheet->refresh();
         $this->assertSame(['submitted', $pm->id], [$sheet->status, $sheet->approver_id]);
-        $this->assertSame(1, $pm->notifications()->where('data->type', 'timesheet_submitted')->count());
+        // notifications.data is a text column: read in PHP, as the app does (a JSON operator fails on PostgreSQL).
+        $this->assertSame(1, $pm->notifications()->get()->filter(fn ($n) => ($n->data['type'] ?? null) === 'timesheet_submitted')->count());
         $this->refuses(fn () => $time->log($worker, $project, ['work_date' => '2026-11-03', 'minutes' => 30]), 'work_date');
         $this->refuses(fn () => $time->approve($sheet, $boss), 'timesheet');
 
@@ -151,7 +152,7 @@ class TimeTrackingTest extends TestCase
         $review->assertSee('Wandile Worker, week of 2 Nov')->call('returnSheet', $sheet->id)->assertHasErrors('return_note');
         $review->set('returnNote', 'Split Monday between the gearbox and the scaffold')->call('returnSheet', $sheet->id)->assertHasNoErrors();
         $this->assertSame('returned', $sheet->fresh()->status);
-        $this->assertSame(1, $worker->notifications()->where('data->type', 'timesheet_returned')->count());
+        $this->assertSame(1, $worker->notifications()->get()->filter(fn ($n) => ($n->data['type'] ?? null) === 'timesheet_returned')->count());
 
         $time->log($worker, $project, ['work_date' => '2026-11-02', 'minutes' => 60, 'note' => 'Scaffold']);
         $time->submit($sheet->fresh(), $worker, $pm->id);

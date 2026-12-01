@@ -76,7 +76,7 @@ class ChangeControlTest extends TestCase
         $panel->set('approver', (string) $owner->id)->call('submit')->assertHasNoErrors();
         $change->refresh();
         $this->assertSame(['submitted', $owner->id], [$change->status, $change->approver_id]);
-        $this->assertSame(1, $owner->notifications()->where('data->type', 'change_submitted')->count());
+        $this->assertSame(1, $owner->notifications()->get()->filter(fn ($n) => ($n->data['type'] ?? null) === 'change_submitted')->count());
 
         $this->expectExceptionOnce(fn () => app(ChangeControl::class)->updateChange($change, ['title' => 'Sneaky edit']), 'change');
         Livewire::actingAs($editor)->test(ChangePanel::class, ['project' => $project, 'change' => $change])->call('approve')->assertForbidden();
@@ -89,7 +89,7 @@ class ChangeControlTest extends TestCase
         $this->assertSame(['approved', $owner->id, false], [$change->status, $change->decided_by, $change->self_approved]);
         $decision = ProjectDecision::query()->sole();
         $this->assertSame(['D-01', 'decided', $change->decision_id, 'Approve CR-01: Add a second loading bay'], [$decision->ref(), $decision->status, $decision->id, $decision->title]);
-        $this->assertSame(1, $editor->notifications()->where('data->type', 'change_approved')->count());
+        $this->assertSame(1, $editor->notifications()->get()->filter(fn ($n) => ($n->data['type'] ?? null) === 'change_approved')->count());
         $this->assertStringNotContainsString('bottleneck', Activity::query()->pluck('changes')->toJson(), 'written text never enters the log');
 
         $decide->call('rebaseline')->assertHasNoErrors();
@@ -143,7 +143,7 @@ class ChangeControlTest extends TestCase
         $asked = ProjectDecision::query()->sole();
         $this->assertSame(['proposed', $owner->id], [$asked->status, $asked->owner_id]);
         $this->assertTrue($asked->overdue());
-        $this->assertSame(1, $owner->notifications()->where('data->type', 'decision_owned')->count());
+        $this->assertSame(1, $owner->notifications()->get()->filter(fn ($n) => ($n->data['type'] ?? null) === 'decision_owned')->count());
 
         Livewire::actingAs($editor)->test(DecisionRegister::class, ['project' => $project])->set('mode', 'record')->set('title', 'Night shifts start in week 3')->call('add')->assertHasErrors('outcome');
         Livewire::actingAs($editor)->test(DecisionRegister::class, ['project' => $project])->set('mode', 'record')->set('title', 'Night shifts start in week 3')->set('outcome', 'Agreed at the site meeting')->call('add');
