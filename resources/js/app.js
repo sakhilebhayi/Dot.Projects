@@ -77,6 +77,15 @@ const hookBell = () => window.Livewire.hook('morphed', ({ el, component }) => {
     root.querySelector('[data-dh-menu-trigger]')?.setAttribute('aria-expanded', 'true');
 });
 if (window.Livewire) hookBell(); else document.addEventListener('livewire:init', hookBell);
+// Escape closes the bell and puts focus back on its button, wherever focus had got to. The panel's list is re-rendered by
+// Livewire when it opens (and on a poll), which can drop focus to the page; the keyboard user must not lose their place.
+document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || !bellOpen) return;
+    const trigger = document.querySelector('[data-dh-bell] [data-dh-menu-trigger]');
+    if (!trigger) return;
+    const back = () => { if (document.activeElement !== trigger) trigger.focus(); };
+    requestAnimationFrame(() => { back(); setTimeout(back, 150); });
+});
 
 // Timeline bars (projects/schedule): drag the bar to move a task, drag its end to change the due
 // date; arrow keys move by a day, Shift and arrow changes the due date. The server checks and saves.
