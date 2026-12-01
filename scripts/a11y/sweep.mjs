@@ -126,11 +126,14 @@ else {
     // 3. The notification bell opens by keyboard, and Escape closes it and returns focus to it.
     const bell = page.locator('[data-dh-bell] [data-dh-menu-trigger]').first();
     if (await bell.count()) {
+        // Poll for each state: Alpine and Livewire settle a moment after the key press, and a single read races them.
+        const settle = (fn) => page.waitForFunction(fn, null, { timeout: 4000 }).then(() => true).catch(() => false);
+        const expanded = (want) => settle(`document.querySelector('[data-dh-bell] [data-dh-menu-trigger]')?.getAttribute('aria-expanded') === '${want}'`);
         await bell.focus(); await page.keyboard.press('Enter');
-        if ((await bell.getAttribute('aria-expanded')) !== 'true') kbFail('the notification bell does not open with Enter');
+        if (!(await expanded('true'))) kbFail('the notification bell does not open with Enter');
         await page.keyboard.press('Escape');
-        if ((await bell.getAttribute('aria-expanded')) !== 'false') kbFail('Escape does not close the notification bell');
-        if (!(await bell.evaluate((el) => el === document.activeElement))) kbFail('after Escape, focus is not back on the notification bell');
+        if (!(await expanded('false'))) kbFail('Escape does not close the notification bell');
+        if (!(await settle(`document.activeElement === document.querySelector('[data-dh-bell] [data-dh-menu-trigger]')`))) kbFail('after Escape, focus is not back on the notification bell');
     } else kbFail('no notification bell on the board page');
 }
 // 4. A destructive confirm puts focus on the safe button and gives it back on cancel.
