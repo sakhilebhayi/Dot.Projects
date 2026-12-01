@@ -12,6 +12,7 @@ use App\Services\ProjectDocuments as Documents;
 use App\Services\Workload;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\WithFileUploads;
@@ -25,8 +26,10 @@ class ProjectDocuments extends Component
 {
     use WithFileUploads;
 
+    #[Locked]
     public Project $project;
 
+    #[Locked]
     public ?ProjectTask $task = null;
 
     /** @var TemporaryUploadedFile|null */

@@ -8,6 +8,7 @@ use App\Services\ActivityFeed;
 use App\Services\Governance;
 use App\Services\RiskMatrix;
 use Illuminate\View\View;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 /**
@@ -16,8 +17,10 @@ use Livewire\Component;
  */
 class RiskPanel extends Component
 {
+    #[Locked]
     public Project $project;
 
+    #[Locked]
     public ProjectRisk $risk;
 
     public string $title = '';

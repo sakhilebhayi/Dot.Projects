@@ -93,7 +93,7 @@ final class StatusReports
         $label = ProjectReport::RATINGS[$r->overall];
         foreach ($r->project->people() as $member) {
             if ($member->id !== $by->id) {
-                $member->notify(new GovernanceNotification('report_published', 'Status report: '.$label, $by->name.' published '.$r->ref().' for "'.$r->project->name.'" ('.$r->period_from->format('j M').' to '.$r->period_to->format('j M').'): '.$label.'.', $r->project_id, route('projects.reports.show', [$r->project_id, $r])));
+                $r->project->tell($member, new GovernanceNotification('report_published', 'Status report: '.$label, $by->name.' published '.$r->ref().' for "'.$r->project->name.'" ('.$r->period_from->format('j M').' to '.$r->period_to->format('j M').'): '.$label.'.', $r->project_id, route('projects.reports.show', [$r->project_id, $r])));
             }
         }
     }

@@ -8,6 +8,7 @@ use App\Models\ProjectTask;
 use App\Services\ProjectWork;
 use App\Services\Schedule;
 use Illuminate\View\View;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
@@ -18,6 +19,7 @@ use Livewire\Component;
  */
 class ScheduleView extends Component
 {
+    #[Locked]
     public Project $project;
 
     #[Url(as: 'zoom', except: 'weeks')]

@@ -11,7 +11,7 @@
         </div>
         <div class="pg-card">
             @forelse ($notifications as $notification)
-                <a href="{{ $notification->data['url'] ?? route('dashboard') }}" class="pg-row" style="text-decoration:none">
+                <a href="{{ \App\Livewire\NotificationBell::isOwnUrl((string) ($notification->data['url'] ?? '')) ? $notification->data['url'] : route('dashboard') }}" class="pg-row" style="text-decoration:none">
                     <div>
                         <span style="font-weight:{{ $notification->read_at ? 400 : 600 }}">{{ $notification->data['title'] ?? 'Notification' }}</span>
                         <div class="pg-sub">{{ $notification->data['message'] ?? '' }}</div>

@@ -160,7 +160,7 @@ final class Governance
         // Read fresh: the project's owner may have left the business since it was created.
         $owner = User::query()->find($item->project->owner_id);
         if ($owner !== null && $owner->id !== $by->id) {
-            $owner->notify(new GovernanceNotification($kind.'_escalated', ucfirst($kind).' escalated to you', $by->name.' escalated '.$item->ref().' "'.$item->title.'" on "'.$item->project->name.'".', $item->project_id, $this->url($item)));
+            $item->project->tell($owner, new GovernanceNotification($kind.'_escalated', ucfirst($kind).' escalated to you', $by->name.' escalated '.$item->ref().' "'.$item->title.'" on "'.$item->project->name.'".', $item->project_id, $this->url($item)));
         }
     }
 
@@ -285,7 +285,7 @@ final class Governance
             return;
         }
         $kind = $item instanceof ProjectRisk ? 'risk' : 'issue';
-        $item->owner?->notify(new GovernanceNotification($kind.'_assigned', ucfirst($kind).' given to you', 'You own '.$item->ref().' "'.$item->title.'" on "'.$item->project->name.'".', $item->project_id, $this->url($item)));
+        $item->owner !== null && $item->project->tell($item->owner, new GovernanceNotification($kind.'_assigned', ucfirst($kind).' given to you', 'You own '.$item->ref().' "'.$item->title.'" on "'.$item->project->name.'".', $item->project_id, $this->url($item)));
     }
 
     private function url(ProjectRisk|ProjectIssue $item): string

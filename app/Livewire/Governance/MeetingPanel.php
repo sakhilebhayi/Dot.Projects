@@ -9,6 +9,7 @@ use App\Services\ActivityFeed;
 use App\Services\Meetings;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 /**
@@ -17,8 +18,10 @@ use Livewire\Component;
  */
 class MeetingPanel extends Component
 {
+    #[Locked]
     public Project $project;
 
+    #[Locked]
     public ProjectMeeting $meeting;
 
     public string $title = '';

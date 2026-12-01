@@ -5,6 +5,7 @@ namespace App\Livewire\Governance;
 use App\Models\Project;
 use App\Services\StatusReports;
 use Illuminate\View\View;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 /**
@@ -13,6 +14,7 @@ use Livewire\Component;
  */
 class ReportList extends Component
 {
+    #[Locked]
     public Project $project;
 
     public function mount(Project $project): void

@@ -58,6 +58,12 @@ final class ProjectPeople
         $removed = DB::table('project_members')->where('project_id', $project->id)->where('user_id', $userId)->delete();
         if ($removed) {
             Activity::record('member.removed', $project, ['user_id' => $userId]);
+            // Someone who can no longer see a private project is not left holding its open work (EA-8, N-01).
+            $person = User::query()->find($userId);
+            if ($person === null || ! $project->canBeSeenBy($person)) {
+                DB::table('project_tasks')->where('project_id', $project->id)->where('assignee_id', $userId)->where('status', '!=', 'done')->update(['assignee_id' => null]);
+                ProjectFacts::bump((int) $project->id);
+            }
         }
     }
 

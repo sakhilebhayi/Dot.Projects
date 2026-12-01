@@ -97,7 +97,9 @@ final class TimeTracking
         if ($e === null) {
             return null;
         }
-        $e->forceFill(['minutes' => min(self::MAX_MINUTES, $e->elapsed()), 'running_since' => null])->save();
+        // Time logged on the day since the timer started counts too: the day still holds at most 24 hours (EA-8, L8).
+        $others = (int) TimeEntry::query()->where('team_id', $e->team_id)->where('user_id', $by->id)->whereDate('work_date', $e->work_date->toDateString())->whereKeyNot($e->id)->sum('minutes');
+        $e->forceFill(['minutes' => max(0, min(self::MAX_MINUTES - $others, $e->elapsed())), 'running_since' => null])->save();
 
         return $e;
     }

@@ -7,6 +7,7 @@ use App\Models\ProjectReport;
 use App\Services\StatusReports;
 use Illuminate\Support\Carbon;
 use Illuminate\View\View;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 /**
@@ -15,8 +16,10 @@ use Livewire\Component;
  */
 class ReportPanel extends Component
 {
+    #[Locked]
     public Project $project;
 
+    #[Locked]
     public ProjectReport $report;
 
     public string $from = '';

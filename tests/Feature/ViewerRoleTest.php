@@ -230,6 +230,7 @@ class ViewerRoleTest extends TestCase
     public function test_an_editor_who_owns_a_project_can_still_confirm_its_closure(): void
     {
         $editor = $this->member('editor');
+        $this->project->milestones()->update(['status' => 'completed']);
         $this->project->forceFill(['owner_id' => $editor->id, 'status' => 'pending_closure_approval'])->save();
 
         Livewire::actingAs($editor)->test(ProjectBoard::class, ['project' => $this->project])

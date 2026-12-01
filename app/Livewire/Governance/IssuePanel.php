@@ -7,6 +7,7 @@ use App\Models\ProjectIssue;
 use App\Services\ActivityFeed;
 use App\Services\Governance;
 use Illuminate\View\View;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 /**
@@ -15,8 +16,10 @@ use Livewire\Component;
  */
 class IssuePanel extends Component
 {
+    #[Locked]
     public Project $project;
 
+    #[Locked]
     public ProjectIssue $issue;
 
     public string $title = '';

@@ -95,7 +95,7 @@ final class Meetings
             return $a;
         });
         if ($action->owner_id && $action->owner_id !== $by->id) {
-            $action->owner?->notify(new GovernanceNotification('action_assigned', 'An action is yours', 'You agreed to '.$action->ref().' "'.$action->title.'"'.($action->due_date ? ' by '.$action->due_date->format('j M') : '').' on "'.$project->name.'".', $project->id, route('projects.actions', $project)));
+            $action->owner !== null && $project->tell($action->owner, new GovernanceNotification('action_assigned', 'An action is yours', 'You agreed to '.$action->ref().' "'.$action->title.'"'.($action->due_date ? ' by '.$action->due_date->format('j M') : '').' on "'.$project->name.'".', $project->id, route('projects.actions', $project)));
         }
 
         return $action;

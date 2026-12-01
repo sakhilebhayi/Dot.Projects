@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Milestone;
 use App\Models\Project;
 use App\Models\ProjectStatus;
 use App\Models\ProjectTask;
@@ -175,14 +176,27 @@ final class ProjectStatuses
         if ($left->every(fn ($s) => $s['category'] === 'done')) {
             throw ValidationException::withMessages(['status' => 'Keep at least one status for work that is not done.']);
         }
-        DB::transaction(function () use ($status, $target, $project, $by) {
-            $moving = $project->tasks()->where('status_id', $status->id)->get();
-            foreach ($moving as $task) {
-                app(ProjectWork::class)->updateTask($task, ['status' => $target['key']], $by);
+        DB::transaction(function () use ($status, $target, $project) {
+            // Bulk update, not one updateTask() per task (EA-8, M9): completion is stamped where the category changes,
+            // then each affected milestone is re-synced once and a closure proposed at most once.
+            $moving = $project->tasks()->where('status_id', $status->id);
+            $count = (clone $moving)->count();
+            $milestones = (clone $moving)->whereNotNull('milestone_id')->distinct()->pluck('milestone_id');
+            (clone $moving)->where('status', '!=', $target['category'])->update(['completed_at' => $target['category'] === 'done' ? now() : null]);
+            $moving->update(['status' => $target['category'], 'status_id' => $target['id']]);
+            $completed = false;
+            foreach ($milestones as $mid) {
+                $m = Milestone::query()->find($mid);
+                $completed = ($m?->syncStatusFromTasks() && $m->status === 'completed') || $completed;
             }
-            Activity::record('workflow.status_removed', $project, ['status_id' => $status->id, 'moved' => $moving->count(), 'to' => $target['id']], $project);
+            if ($completed) {
+                $project->refresh()->closeIfAllMilestonesCompleted();
+            }
+            ProjectFacts::bump((int) $project->id);
+            Activity::record('workflow.status_removed', $project, ['status_id' => $status->id, 'moved' => $count, 'to' => $target['id']], $project);
             $status->delete();
         });
+        unset($by);
         $project->unsetRelation('statuses');
     }
 
