@@ -7,7 +7,7 @@
                 @if ($rejectingClosure)
                     <span style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
                         <label for="closure-reason" class="pg-sr">Why the project stays open</label>
-                        <input id="closure-reason" type="text" wire:model="closureRejectReason" placeholder="Why it stays open" class="pg-input" style="width:260px">
+                        <input id="closure-reason" type="text" wire:model="closureRejectReason" placeholder="Why it stays open" class="pg-input" style="width:min(260px, 100%)">
                         <button type="button" wire:click="confirmRejectClosure" class="pg-btn pg-btn--secondary pg-btn--sm">Keep it open</button>
                         <button type="button" wire:click="cancelRejectClosure" class="pg-btn pg-btn--ghost pg-btn--sm">Cancel</button>
                     </span>
@@ -95,6 +95,15 @@
                                 @if ($task->isBlocked())<span class="pg-pill pg-pill--warning" title="Waits for {{ $task->predecessors->where('status', '!=', 'done')->map(fn ($p) => $p->nameFor(auth()->user(), $project->id))->join(', ') }}">Blocked</span>@endif
                                 @if (in_array($task->priority, ['urgent', 'high'], true))<span class="pg-pill {{ $task->priority === 'urgent' ? 'pg-pill--warning' : '' }}">{{ ucfirst($task->priority) }}</span>@endif
                             </span>
+                            @if ($canEdit)
+                                {{-- The keyboard and touch way to do what dragging does (WCAG 2.1.1, 2.5.7; EA-6, X-01). --}}
+                                <label for="move-{{ $task->id }}" class="pg-sr">Move {{ $task->title }} to</label>
+                                <select id="move-{{ $task->id }}" class="pg-task-move" wire:change="moveTask({{ $task->id }}, $event.target.value)" x-on:click.stop x-on:mousedown.stop>
+                                    @foreach ($this->columns as $to)
+                                        <option value="{{ $to['key'] }}" @selected($to['key'] === $status)>{{ $to['key'] === $status ? $to['name'] : 'Move to '.$to['name'] }}</option>
+                                    @endforeach
+                                </select>
+                            @endif
                             <label for="assign-{{ $task->id }}" class="pg-sr">Who does {{ $task->title }}</label>
                             <select id="assign-{{ $task->id }}" wire:change="assignTask({{ $task->id }}, $event.target.value || null)" x-on:click.stop x-on:mousedown.stop @disabled(! $canEdit)>
                                 <option value="" @selected(! $task->assignee_id)>Unassigned</option>

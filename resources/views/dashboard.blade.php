@@ -60,9 +60,34 @@
                         @if ($m->lte($hTo))<span class="tick" style="left:{{ $hAt($m) }}%"></span><span class="mon" style="left:{{ $hAt($m) }}%" aria-hidden="true">{{ $m->format('M') }}</span>@endif
                     @endforeach
                     <span class="today" style="left:{{ $horizon === [] ? 50 : $hAt($today) }}%"><span>Today, {{ $today->format('j M') }}</span></span>
+                    @php
+                        // Milestones a dot-width apart share one target (WCAG 2.5.8; EA-6): the first dot of a cluster names
+                        // every project in it and leads to the list, where each project is its own link; the rest are drawn only.
+                        $clusterOf = [];
+                        $clusters = [];
+                        $start = null;
+                        foreach (collect($horizon)->sortBy(fn ($h) => $hAt($h['on'])) as $h) {
+                            $at = $hAt($h['on']);
+                            if ($start === null || $at - $start > 2.5) { $clusters[] = collect(); }
+                            $start = $at; // the gap is measured from the previous dot, so no two targets overlap
+                            $clusters[array_key_last($clusters)]->push($h);
+                            $clusterOf[$h['id']] = array_key_last($clusters);
+                        }
+                    @endphp
                     @foreach ($horizon as $i => $h)
-                        @php $at = $hAt($h['on']); @endphp
-                        <a class="dot {{ $h['late'] ? 'late' : '' }} {{ $at < 14 ? 'to-r' : ($at > 86 ? 'to-l' : '') }} {{ $h['id'] === $selectedId ? 'is-on' : '' }}" href="{{ route('projects.show', $h['id']) }}" data-id="{{ $h['id'] }}" style="left:{{ $at }}%;--i:{{ $i }}" aria-label="{{ $h['name'] }}: {{ $h['ms'] }}, {{ $h['late'] ? 'was due' : 'due' }} {{ $h['on']->format('j M Y') }}"><span class="hl" aria-hidden="true">{{ $h['name'] }}<small>{{ $h['on']->format('j M') }}</small></span></a>
+                        @php
+                            $at = $hAt($h['on']);
+                            $mates = $clusters[$clusterOf[$h['id']]];
+                            $lead = $mates->first()['id'] === $h['id'];
+                            $cls = 'dot '.($h['late'] ? 'late ' : '').($at < 14 ? 'to-r ' : ($at > 86 ? 'to-l ' : '')).($h['id'] === $selectedId ? 'is-on' : '');
+                        @endphp
+                        @if ($mates->count() === 1)
+                            <a class="{{ $cls }}" href="{{ route('projects.show', $h['id']) }}" data-id="{{ $h['id'] }}" style="left:{{ $at }}%;--i:{{ $i }}" aria-label="{{ $h['name'] }}: {{ $h['ms'] }}, {{ $h['late'] ? 'was due' : 'due' }} {{ $h['on']->format('j M Y') }}"><span class="hl" aria-hidden="true">{{ $h['name'] }}<small>{{ $h['on']->format('j M') }}</small></span></a>
+                        @elseif ($lead)
+                            <a class="{{ $cls }} is-cluster" href="#projects" data-id="{{ $h['id'] }}" style="left:{{ $at }}%;--i:{{ $i }}" aria-label="{{ $mates->count() }} projects reach a milestone around {{ $h['on']->format('j M Y') }}: {{ $mates->pluck('name')->join(', ', ' and ') }}. Each is in the list below."><span class="hl" aria-hidden="true">{{ $mates->count() }} projects<small>around {{ $h['on']->format('j M') }}</small></span></a>
+                        @else
+                            <span class="{{ $cls }}" data-id="{{ $h['id'] }}" style="left:{{ $at }}%;--i:{{ $i }};pointer-events:none" aria-hidden="true"></span>
+                        @endif
                     @endforeach
                 </div>
                 {{-- Outside the date line's box, in the flow: a hovered milestone's label can no longer print over it, whatever the width. --}}

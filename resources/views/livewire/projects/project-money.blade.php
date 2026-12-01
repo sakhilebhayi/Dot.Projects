@@ -31,7 +31,7 @@
             @if ($canEdit)
                 <details class="pg-menu" style="margin-left:auto">
                     <summary class="pg-btn pg-btn--secondary pg-btn--sm">Add a budget line</summary>
-                    <div class="pg-menu-panel" style="width:340px;padding:12px">
+                    <div class="pg-menu-panel" style="width:min(340px, calc(100vw - 32px));padding:12px">
                         <form wire:submit="addLine" class="pg-form" style="gap:8px">
                             <label for="bl-cat" class="pg-label" style="margin:0">Category</label>
                             <select id="bl-cat" wire:model="newCategory" class="pg-select">
