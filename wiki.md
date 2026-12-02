@@ -61,7 +61,7 @@ Two of the four target event types are now wired to real status transitions; the
 | `delivery.milestone.reached` | **Wired.** `App\Events\MilestoneReached` dispatches from `Milestone::syncStatusFromTasks()` when a milestone's derived status newly becomes `completed` (all its tasks are `done`). Triggered from `ProjectBoard::moveTask()` on every task move. |
 | `delivery.project.closed` | **Wired.** `App\Events\ProjectClosed` dispatches from `Project::closeIfAllMilestonesCompleted()` when a project has at least one milestone and every milestone is `completed`. Called right after a milestone completion in the same request. A project already `completed` or `on_hold` is never auto-closed — `on_hold` stays a deliberate, manual status change. |
 | `delivery.milestone.slipped` | Not implemented. Unlike the other two, "slipped" isn't a discrete status-enum transition (`milestones.status` has no "slipped" value) — it's a due-date-based condition that would need idempotency/dedup infrastructure (a schedule could otherwise re-dispatch it every day a milestone stays overdue) similar to what `CheckMilestonesDueSoonCommandTest`'s "already notified" check does for notifications. Left for a dedicated pass. |
-| `delivery.dependency.blocked` | Not implemented — there is no dependency-tracking model yet (see Roadmap: Gantt/cross-project dependency tracking). |
+| `delivery.dependency.blocked` | Not wired to a notice yet. Task dependencies exist (cycles across the business are refused) and the Schedule page shows them; this automation event is not emitted. |
 
 No listener consumes these events yet — nothing in this repo publishes a Knowledge Pack or calls out to Dot.Brain. Dispatching them now builds up a real event log/precedent a future publisher can consume or backfill from, rather than leaving the event contract as unimplemented design intent (see Dot.Brain's ingested view, `platforms/dot-projects.md`).
 
@@ -87,9 +87,9 @@ Full manifest, entity/event mapping, the HR consumption contract, the dopamine-s
 - [ ] Implement the `platform.dkp.json` manifest and signing-key provisioning
 - [ ] Build the Dot.Tasks spawn/escalate handoff (template spawn at project closure; escalation into a new project on recurring failure)
 - [ ] Consume Dot.HR's role/skill structures for phase staffing instead of the current free-text assignment model
-- [ ] Gantt timeline view and cross-project dependency tracking (README-advertised, not yet built)
+- [x] Gantt timeline view and dependency tracking (shipped: the Schedule page and task dependencies)
 - [ ] Wire Reverb for realtime board updates (currently configured but unused)
-- [ ] Time logging per task linked to invoicing (README-advertised, not yet built)
+- [x] Time logging per task (shipped: My week, timesheets, approval and CSV export). [ ] Linking logged time to invoicing is not built.
 
 ## Change Log
 

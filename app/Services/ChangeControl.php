@@ -108,6 +108,14 @@ final class ChangeControl
         }
 
         DB::transaction(function () use ($change, $by, $approve, $note) {
+            // Claim the decision with a conditional update: two overlapping calls (a double submit, two tabs, a retry) cannot both
+            // pass the check above on a stale copy, so a recorded rejection is never silently overturned (EA-8d).
+            $claimed = ProjectChange::query()->whereKey($change->id)->where('status', 'submitted')
+                ->update(['status' => $approve ? 'approved' : 'rejected']);
+            if ($claimed !== 1) {
+                throw ValidationException::withMessages(['decision' => 'This change was decided a moment ago. Reload to see the decision.']);
+            }
+
             $decision = new ProjectDecision([
                 'title' => ($approve ? 'Approve ' : 'Reject ').$change->ref().': '.$change->title,
                 'context' => $change->reason,
@@ -138,7 +146,11 @@ final class ChangeControl
             throw ValidationException::withMessages(['change' => 'A decided change cannot be withdrawn.']);
         }
         $from = $change->status;
-        $change->forceFill(['status' => 'withdrawn'])->save();
+        $withdrawn = ProjectChange::query()->whereKey($change->id)->whereIn('status', ['draft', 'submitted'])->update(['status' => 'withdrawn']);
+        if ($withdrawn !== 1) {
+            throw ValidationException::withMessages(['change' => 'A decided change cannot be withdrawn.']);
+        }
+        $change->refresh();
         Activity::record('change.withdrawn', $change, ['status' => ['from' => $from, 'to' => 'withdrawn']], $change->project);
     }
 

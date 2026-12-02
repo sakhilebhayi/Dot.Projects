@@ -231,6 +231,7 @@ class ViewerRoleTest extends TestCase
     {
         $editor = $this->member('editor');
         $this->project->milestones()->update(['status' => 'completed']);
+        $this->project->tasks()->update(['status' => 'done']);
         $this->project->forceFill(['owner_id' => $editor->id, 'status' => 'pending_closure_approval'])->save();
 
         Livewire::actingAs($editor)->test(ProjectBoard::class, ['project' => $this->project])

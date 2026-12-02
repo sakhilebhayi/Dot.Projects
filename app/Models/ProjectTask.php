@@ -35,6 +35,20 @@ use Illuminate\Support\Facades\DB;
  */
 class ProjectTask extends Model
 {
+    /**
+     * New work arriving while a closure waits for the owner's confirmation withdraws that proposal (EA-8d, N-F3), whichever
+     * path created the task: the board, the work list, a template, an automation or the command palette.
+     */
+    protected static function booted(): void
+    {
+        static::created(function (self $task): void {
+            $project = Project::withoutTeamScope(fn () => Project::query()->find($task->project_id));
+            if ($project !== null && $project->status === 'pending_closure_approval') {
+                $project->revertPendingClosure();
+            }
+        });
+    }
+
     use BumpsProjectFacts;
 
     protected $fillable = [

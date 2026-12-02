@@ -277,15 +277,33 @@ class Project extends Model
         return $moved;
     }
 
+    /**
+     * Whether nothing is left to do (EA-8d, N-F1/N-F2): no open task anywhere in the project, including a task that
+     * belongs to no milestone, every milestone that has work is complete, and at least one milestone was completed. A
+     * milestone with no tasks neither blocks closure nor counts as completed work.
+     */
+    public function readyToClose(): bool
+    {
+        if ($this->tasks()->where('status', '!=', 'done')->exists()) {
+            return false;
+        }
+
+        $milestones = $this->milestones()->withCount('tasks')->get(['id', 'status']);
+
+        if ($milestones->contains(fn ($m) => $m->status !== 'completed' && $m->tasks_count > 0)) {
+            return false;
+        }
+
+        return $milestones->contains(fn ($m) => $m->status === 'completed');
+    }
+
     public function closeIfAllMilestonesCompleted(): bool
     {
         if (in_array($this->status, ['completed', 'on_hold', 'pending_closure_approval'], true)) {
             return false;
         }
 
-        $milestoneStatuses = $this->milestones()->pluck('status');
-
-        if ($milestoneStatuses->isEmpty() || $milestoneStatuses->contains(fn ($status) => $status !== 'completed')) {
+        if (! $this->readyToClose()) {
             return false;
         }
 
@@ -312,9 +330,8 @@ class Project extends Model
             return false;
         }
 
-        // Work may have been reopened since closure was proposed: confirm only while every milestone is still complete.
-        $statuses = $this->milestones()->pluck('status');
-        if ($statuses->isEmpty() || $statuses->contains(fn ($status) => $status !== 'completed')) {
+        // Work may have been reopened or added since closure was proposed: confirm only while nothing is left to do.
+        if (! $this->readyToClose()) {
             $this->revertPendingClosure();
 
             return false;
