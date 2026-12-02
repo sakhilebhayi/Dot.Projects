@@ -378,6 +378,12 @@ final class Automations
         if ($all->contains(fn ($a) => $a->status !== 'pending')) {
             throw ValidationException::withMessages(['approval' => 'This has already been answered.']);
         }
+        // Asked once does not mean allowed forever: someone removed from the business, or no longer allowed to change this
+        // project, cannot release the run's later steps (EA-8d).
+        $runProject = Project::withoutTeamScope(fn () => Project::query()->find($request->run->project_id));
+        if ($runProject === null || ! $runProject->canBeChangedBy($by)) {
+            throw ValidationException::withMessages(['approval' => 'You can no longer approve this: you do not have access to change this project.']);
+        }
         if (! $approve && $reason === '') {
             throw ValidationException::withMessages(['approval' => 'Say why you are not approving it, so the project knows what to do next.']);
         }

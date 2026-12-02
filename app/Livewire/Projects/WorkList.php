@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
 use Illuminate\View\View;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
@@ -24,6 +25,7 @@ use Livewire\Component;
  */
 class WorkList extends Component
 {
+    #[Locked]
     public Project $project;
 
     #[Url(as: 'status', except: '')]

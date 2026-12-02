@@ -242,3 +242,51 @@ if (window.Livewire) hookPalette(); else document.addEventListener('livewire:ini
 
 // The projects dashboard loads its own small chunk, and only on that page.
 if (document.querySelector('[data-pgd]')) import('./dashboard.js');
+
+// A form error must be heard, tied to its field, and reached (EA-8d, N-A1). Most `.pg-error` paragraphs are rendered by Livewire
+// after a round trip, so this watches the page instead of changing 170 views: each new error gets role=alert, its field gets
+// aria-invalid and aria-describedby, and when focus would otherwise be lost to the page body it moves to the first field in error.
+(() => {
+    let seq = 0;
+    const fieldFor = (error) => {
+        const own = error.dataset.for ? document.getElementById(error.dataset.for) : null;
+        if (own) return own;
+        const prev = error.previousElementSibling;
+        if (prev && prev.matches('input,select,textarea')) return prev;
+        return error.parentElement ? error.parentElement.querySelector('input:not([type=hidden]),select,textarea') : null;
+    };
+    const annotate = () => {
+        document.querySelectorAll('[data-pg-invalid]').forEach((el) => {
+            el.removeAttribute('aria-invalid');
+            el.removeAttribute('aria-describedby');
+            el.removeAttribute('data-pg-invalid');
+        });
+        let first = null;
+        document.querySelectorAll('.pg-error').forEach((error) => {
+            if (!error.hasAttribute('role')) error.setAttribute('role', 'alert');
+            if (!error.id) error.id = 'pg-error-' + (++seq);
+            const field = fieldFor(error);
+            if (field) {
+                field.setAttribute('aria-invalid', 'true');
+                field.setAttribute('aria-describedby', error.id);
+                field.setAttribute('data-pg-invalid', '');
+                first = first || field;
+            }
+        });
+        return first;
+    };
+    let known = 0;
+    let queued = false;
+    new MutationObserver(() => {
+        if (queued) return;
+        queued = true;
+        requestAnimationFrame(() => {
+            queued = false;
+            const first = annotate();
+            const count = document.querySelectorAll('.pg-error').length;
+            if (first && count > known && (!document.activeElement || document.activeElement === document.body)) first.focus();
+            known = count;
+        });
+    }).observe(document.body, { childList: true, subtree: true });
+    annotate();
+})();

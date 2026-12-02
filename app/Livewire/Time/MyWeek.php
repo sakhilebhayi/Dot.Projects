@@ -246,7 +246,10 @@ class MyWeek extends Component
     {
         $time = app(TimeTracking::class);
         $sheet = $this->sheet ?? new Timesheet(['team_id' => auth()->user()->current_team_id, 'user_id' => auth()->id(), 'week_start' => $this->monday]);
-        $tasks = $this->project === '' ? collect() : ProjectTask::query()->where('project_id', (int) $this->project)->where('status', '!=', 'done')->orderBy('title')->get(['id', 'title']);
+        // The task list comes only from a project this person may log time on (EA-8d): the id is client-controlled, so it is
+        // looked up in their own list of projects, never queried directly.
+        $chosen = $this->project === '' ? null : $this->projects->firstWhere('id', (int) $this->project);
+        $tasks = $chosen === null ? collect() : ProjectTask::query()->where('project_id', $chosen->id)->where('status', '!=', 'done')->orderBy('title')->get(['id', 'title']);
         $review = $this->approve === '' ? null : $this->waiting->firstWhere('id', (int) $this->approve);
 
         return view('livewire.time.my-week', [
