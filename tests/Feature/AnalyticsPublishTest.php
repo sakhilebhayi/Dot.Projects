@@ -108,7 +108,7 @@ class AnalyticsPublishTest extends TestCase
         IntegrationDelivery::query()->update(['status' => 'pending', 'next_attempt_at' => now(), 'attempts' => 0]);
         $code = 401;
         app(Outbox::class)->deliver();
-        $this->assertStringContainsString('ANALYTICS_INGEST_SECRET_PROJECTS', IntegrationDelivery::query()->sole()->last_error);
+        $this->assertStringContainsString('did not accept the connection from Dot.Projects', IntegrationDelivery::query()->sole()->last_error);
         IntegrationDelivery::query()->update(['status' => 'pending', 'next_attempt_at' => now(), 'attempts' => 0]);
         $code = 503;
         $this->assertSame(1, app(Outbox::class)->deliver()['retrying']);

@@ -154,7 +154,8 @@ class IntegrationsTest extends TestCase
         app(Outbox::class)->deliver();
         $d = IntegrationDelivery::query()->sole();
         $this->assertSame(['given_up', 401], [$d->status, $d->last_status]);
-        $this->assertStringContainsString('NOTIFY_INGEST_SECRET_PROJECTS', $d->last_error);
+        $this->assertStringContainsString('did not accept the connection from Dot.Projects', $d->last_error);
+        $this->assertStringNotContainsString('_SECRET', $d->last_error);
 
         foreach (range(1, 6) as $i) {
             $ed->notify(new GovernanceNotification('x', 'Notice '.$i, 'Text', $kiln->id, 'https://x'));
@@ -173,7 +174,7 @@ class IntegrationsTest extends TestCase
         app(Outbox::class)->deliver();
 
         $page = Livewire::actingAs($boss)->test(Status::class)->assertSee('Some notices not sent')->assertSee('0 sent, 0 waiting, 1 not sent')
-            ->assertSee('risk escalated')->assertSee('Dot.Notify does not know this business')->assertSee('ANALYTICS_INGEST_SECRET_PROJECTS');
+            ->assertSee('risk escalated')->assertSee('Dot.Notify does not know this business')->assertSee('Dot.Analytics has not been switched on for Dot.Projects yet')->assertDontSee('_SECRET');
         $id = IntegrationDelivery::query()->sole()->id;
         $page->call('sendAgain', $id);
         $this->assertSame(['pending', 0], [IntegrationDelivery::query()->sole()->status, IntegrationDelivery::query()->sole()->attempts]);
@@ -183,7 +184,7 @@ class IntegrationsTest extends TestCase
         $this->actingAs($ed)->get(route('dashboard'))->assertOk()->assertDontSee('>Integrations<', false);
 
         config(['services.notify.url' => '']);
-        Livewire::actingAs($boss)->test(Status::class)->assertSee('Not set up on this server')->assertSee('NOTIFY_INGEST_SECRET_PROJECTS');
+        Livewire::actingAs($boss)->test(Status::class)->assertSee('Not set up on this server')->assertSee('Dot.Notify has not been switched on for Dot.Projects yet')->assertDontSee('_SECRET')->assertDontSee('NOTIFY_INGEST_URL');
     }
 
     /** EA-8 (N-04): the page points to where email notices are managed. */

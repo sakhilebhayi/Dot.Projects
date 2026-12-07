@@ -101,7 +101,7 @@ final class FilesClient
             return (array) $response->json();
         }
         $this->fail(match (true) {
-            $status === 401 => 'Dot.Files did not accept our signature: FILES_PLATFORM_SECRET here must equal DOT_SERVICE_SECRET_PROJECTS on Dot.Files.',
+            $status === 401 => 'Dot.Files did not accept the connection from Dot.Projects. This is a set-up fault on the platform, not something in this business; the team that runs Dot has been shown what to fix.',
             $status === 404 => 'Dot.Files no longer has this document, or does not know this business.',
             $status === 409 => 'Someone saved a newer version in Dot.Files since this one. Download the latest, then upload your changes as a new version.',
             $status === 413 => 'The file is larger than the 25 MB Dot.Files accepts from other apps. Upload it in Dot.Files itself.',
