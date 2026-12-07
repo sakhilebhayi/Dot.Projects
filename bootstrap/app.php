@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\EnsureCompanyEntitled;
+use App\Http\Middleware\FollowBusinessContext;
 use App\Http\Middleware\SecurityHeaders;
 use App\Services\Guardian\ErrorCounter;
 use Illuminate\Foundation\Application;
@@ -21,7 +22,9 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // R-50: the signed-in area works only while the current company holds this platform in InfoDot. In the web
         // group so it also covers Livewire's endpoints; it leaves signed-out and exempt routes alone.
-        $middleware->web(append: [EnsureCompanyEntitled::class]);
+        // R-81: before it, a signed-in person's companies follow InfoDot during the session (off unless
+        // DOTCONNECT_ENABLED; it does nothing for a guest), so the company check asks about a workspace they still have.
+        $middleware->web(append: [FollowBusinessContext::class, EnsureCompanyEntitled::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
