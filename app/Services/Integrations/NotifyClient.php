@@ -18,15 +18,10 @@ final class NotifyClient extends SignedIngestClient
         return 'Dot.Notify';
     }
 
-    protected function setUpHint(): string
-    {
-        return 'NOTIFY_INGEST_URL and NOTIFY_INGEST_SECRET';
-    }
-
     protected function refusal(int $status): string
     {
         return match ($status) {
-            401, 403 => 'Dot.Notify did not accept our signature: NOTIFY_INGEST_SECRET here must equal NOTIFY_INGEST_SECRET_PROJECTS on Notify.',
+            401, 403 => 'Dot.Notify did not accept the connection from Dot.Projects. This is a set-up fault on the platform, not something in this business; the team that runs Dot has been shown what to fix.',
             404 => 'Dot.Notify does not know this business: it must be linked to InfoDot in both apps.',
             422 => 'Dot.Notify refused the event as invalid.',
             default => 'Dot.Notify answered '.$status.'.',

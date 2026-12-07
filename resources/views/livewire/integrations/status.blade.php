@@ -28,7 +28,7 @@
             <span class="pg-pill {{ $c }}">{{ $t }}</span>
             <div class="pg-int-detail">
                 @if (! $notifyOn)
-                    <p>Nothing is sent. To switch it on, the server needs NOTIFY_INGEST_URL and NOTIFY_INGEST_SECRET, and Dot.Notify needs the same secret as NOTIFY_INGEST_SECRET_PROJECTS.</p>
+                    <p>Nothing is sent. Dot.Notify has not been switched on for Dot.Projects yet. The team that runs Dot switches it on; there is nothing to set up from this page.</p>
                 @else
                     <p>Only the title of a notice, its project and a link go to Notify; what the notice says stays here. Each kind of notice sends email only once the business switches it on in Notify.</p>
                     <dl class="pg-kv">
@@ -62,7 +62,7 @@
             <span class="pg-pill {{ $c }}">{{ $t }}</span>
             <div class="pg-int-detail">
                 @if (! $filesOn)
-                    <p>Documents are switched off. To switch them on, the server needs FILES_PLATFORM_SECRET, and Dot.Files needs the same secret as DOT_SERVICE_SECRET_PROJECTS.</p>
+                    <p>Documents are switched off. Dot.Files has not been switched on for Dot.Projects yet. The team that runs Dot switches it on; there is nothing to set up from this page.</p>
                 @else
                     <p>Documents are filed one folder per project, “Dot.Projects - &lt;project&gt;”. People open them through Dot.Projects, which checks the project first.</p>
                     <dl class="pg-kv">
@@ -79,7 +79,7 @@
             <span class="pg-pill {{ $c }}">{{ $t }}</span>
             <div class="pg-int-detail">
                 @if (! $analyticsOn)
-                    <p>Nothing is sent. To switch it on, the server needs ANALYTICS_INGEST_SECRET, and Dot.Analytics needs the same secret as ANALYTICS_INGEST_SECRET_PROJECTS.</p>
+                    <p>Nothing is sent. Dot.Analytics has not been switched on for Dot.Projects yet. The team that runs Dot switches it on; there is nothing to set up from this page.</p>
                 @elseif (! $linked)
                     <p>Nothing is sent until this business is linked to its InfoDot company, which is how Dot.Analytics recognises it.</p>
                 @else

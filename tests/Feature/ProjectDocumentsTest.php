@@ -130,7 +130,7 @@ class ProjectDocumentsTest extends TestCase
 
         $this->answers['fetch'] = [401, ['error' => 'invalid_request']];
         $this->actingAs($ed)->get(route('projects.documents.download', [$kiln, $doc]))->assertRedirect(route('projects.documents', $kiln));
-        $this->actingAs($ed)->get(route('projects.documents', $kiln))->assertSee('DOT_SERVICE_SECRET_PROJECTS');
+        $this->actingAs($ed)->get(route('projects.documents', $kiln))->assertSee('Dot.Files did not accept the connection from Dot.Projects')->assertDontSee('_SECRET');
     }
 
     public function test_new_versions_respect_dot_files_and_removal_uses_its_trash(): void
@@ -206,7 +206,7 @@ class ProjectDocumentsTest extends TestCase
 
         config(['services.files.secret' => '']);
         Livewire::actingAs($boss)->test(ProjectDocuments::class, ['project' => $kiln])->assertSee('not connected on this server yet')->assertSee('See Integrations')->assertDontSee('File it in Dot.Files');
-        Livewire::actingAs($boss)->test(Status::class)->assertSee('DOT_SERVICE_SECRET_PROJECTS');
+        Livewire::actingAs($boss)->test(Status::class)->assertSee('Dot.Files has not been switched on for Dot.Projects yet')->assertDontSee('_SECRET');
         $this->assertSame([], $this->calls);
     }
 }

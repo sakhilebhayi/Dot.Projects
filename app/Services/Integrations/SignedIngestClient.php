@@ -25,9 +25,6 @@ abstract class SignedIngestClient
     /** The platform's name, as people read it ("Dot.Notify"). */
     abstract protected function name(): string;
 
-    /** What to set when it is not set up. */
-    abstract protected function setUpHint(): string;
-
     /** Why the platform refused, for a status retrying cannot fix. */
     abstract protected function refusal(int $status): string;
 
@@ -46,7 +43,7 @@ abstract class SignedIngestClient
     public function deliver(array $payload): array
     {
         if (! $this->enabled()) {
-            return [Outbox::GIVE_UP, null, $this->name().' is not set up on this server ('.$this->setUpHint().').'];
+            return [Outbox::GIVE_UP, null, $this->name().' has not been switched on for Dot.Projects yet.'];
         }
         if ($this->circuitOpen()) {
             return [Outbox::PAUSED, null, $this->name().' failed several times in a row; pausing for a minute.'];
