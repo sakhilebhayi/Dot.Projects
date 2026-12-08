@@ -236,4 +236,17 @@ class LandingExperienceTest extends TestCase
         $this->assertSame([], array_values(array_diff(array_keys(config('ecosystem.platforms')), self::PLATFORMS)));
         $this->assertSame('Dot.Projects', config('ecosystem.platforms.projects.name'));
     }
+
+    /** PROJECTS-01, PROJECTS-02, PROJECTS-20 (ecosystem audit): the front page promised an AI plan and used developer words. */
+    public function test_the_front_page_describes_the_product_as_it_is_in_plain_words(): void
+    {
+        $response = $this->get('/')->assertOk();
+
+        foreach (['Milestones and tasks', 'Board, schedule and calendar', 'Risks, issues, changes and decisions', 'Budget against actual', 'Workload and teamwork', 'Portfolio, dashboards and reports'] as $said) {
+            $response->assertSee($said);
+        }
+        foreach (['plan in seconds', 'mock plan', 'token usage', 'domain events', 'AI-assisted'] as $gone) {
+            $response->assertDontSee($gone);
+        }
+    }
 }

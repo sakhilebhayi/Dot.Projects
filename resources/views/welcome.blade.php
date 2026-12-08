@@ -9,8 +9,8 @@
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <title>Dot.Projects — Project & programme delivery for the Dot Ecosystem</title>
-        <meta name="description" content="Plan, track, and deliver multi-phase initiatives with milestones, tasks, and team collaboration — with AI-assisted plan generation.">
+        <title>Dot.Projects: plan, run and report on your projects</title>
+        <meta name="description" content="Plan projects in milestones and tasks, follow the work on a board, schedule or calendar, keep track of risks, changes, time and cost, and report on every project from one place.">
 
         <!-- Favicon -->
         <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('favicon-32x32.png') }}">
@@ -149,15 +149,15 @@
             <div class="relative z-10 max-w-[1400px] mx-auto px-5 sm:px-8 pt-32 pb-16 sm:pb-20 w-full">
                 <div class="max-w-2xl reveal" data-reveal>
                     <p class="font-mono text-xs tracking-[0.18em] uppercase text-[var(--gold)] mb-6">
-                        Project &amp; programme delivery
+                        Project delivery
                     </p>
 
                     <h1 class="font-display font-bold text-4xl sm:text-5xl lg:text-6xl leading-[1.05] tracking-tight text-[var(--paper)] mb-6">
-                        From brief to milestone<br>plan in seconds.
+                        Plan the work.<br>See it through.
                     </h1>
 
                     <p class="text-lg text-[var(--mist)] leading-relaxed max-w-xl mb-10">
-                        Plan, track, and deliver multi-phase initiatives with milestones, tasks, and team collaboration. Describe a project and get a structured milestone/task breakdown instantly — every prompt and response logged to a full audit trail.
+                        Set out milestones and tasks, see who is doing what and when, keep track of risks, changes, time and cost, and report on every project from one place.
                     </p>
 
                     @guest
@@ -196,19 +196,19 @@
                 <div class="max-w-xl mb-16 reveal" data-reveal>
                     <p class="font-mono text-xs tracking-[0.18em] uppercase text-[var(--gold)] mb-4">What it does</p>
                     <h2 class="font-display font-semibold text-3xl sm:text-4xl text-[var(--paper)] leading-tight">
-                        Everything a delivery team needs, in one place
+                        From the first plan to the final report
                     </h2>
                 </div>
 
                 <div class="grid md:grid-cols-2 border-t border-[var(--line)]">
                     @php
                         $features = [
-                            ['tag' => 'AI', 'title' => 'AI-assisted plan generation', 'body' => 'Describe your project and get 3–5 milestones with 3–6 tasks each. Falls back to a working mock plan when no live AI key is set — it never blocks project creation.'],
-                            ['tag' => 'Board', 'title' => 'Kanban board', 'body' => 'Move tasks through a real workflow — backlog, to do, in progress, review, done — with priority and due dates on every card.'],
-                            ['tag' => 'Milestones', 'title' => 'Milestones & progress', 'body' => 'Completion percentage derived directly from done tasks. A milestone completes itself once every task on it does.'],
-                            ['tag' => 'Team', 'title' => 'Team collaboration', 'body' => 'Comment on projects and individual tasks, assign owners, and get notified on assignment and on milestones due soon.'],
-                            ['tag' => 'Audit', 'title' => 'Full AI audit trail', 'body' => 'Every plan-generation call is logged with its prompt, response, and token usage — not just the milestones it produced.'],
-                            ['tag' => 'Events', 'title' => 'Real delivery events', 'body' => 'Milestone completion and project closure dispatch real domain events other tooling in the ecosystem can build on.'],
+                            ['tag' => 'Plan', 'title' => 'Milestones and tasks', 'body' => 'Break a project into milestones and tasks, or start from a template. Give every task an owner, a priority and a due date.'],
+                            ['tag' => 'Track', 'title' => 'Board, schedule and calendar', 'body' => 'See the same work as a board, a schedule or a calendar. A milestone completes itself when all of its tasks are done.'],
+                            ['tag' => 'Control', 'title' => 'Risks, issues, changes and decisions', 'body' => 'Keep risks, issues, change requests and decisions on the project record, with stage gates and meeting notes beside them.'],
+                            ['tag' => 'Time and cost', 'title' => 'Budget against actual', 'body' => 'Set a budget, log time against the work, and see what each project has cost so far at each person\'s rate.'],
+                            ['tag' => 'People', 'title' => 'Workload and teamwork', 'body' => 'See who is carrying too much across every project. Comment on work, assign owners, and get told when something is due.'],
+                            ['tag' => 'Report', 'title' => 'Portfolio, dashboards and reports', 'body' => 'Compare projects side by side, build dashboards, and save or export the reports you need.'],
                         ];
                     @endphp
                     @foreach ($features as $i => $f)
@@ -258,7 +258,7 @@
                             @endforeach
                         </div>
                         <p class="mt-8 text-sm text-[var(--mist)] normal-case font-body max-w-md">
-                            When every task on a milestone reaches Done, the milestone completes itself — and once every milestone on a project is complete, the project closes itself too.
+                            When every task on a milestone reaches Done, the milestone completes itself.
                         </p>
                     </div>
                 </div>
@@ -274,10 +274,10 @@
 
             <div class="relative z-10 max-w-2xl mx-auto text-center reveal" data-reveal>
                 <h2 class="font-display font-semibold text-3xl sm:text-4xl text-[var(--paper)] leading-tight mb-5">
-                    Turn a brief into a plan today
+                    Start your first project today
                 </h2>
                 <p class="text-[var(--mist)] leading-relaxed mb-10 max-w-lg mx-auto">
-                    Create a project, let Dot.Projects draft the milestones, and start moving tasks across the board.
+                    Create a project, set out the milestones, and start moving tasks across the board.
                 </p>
 
                 @guest
@@ -305,7 +305,7 @@
                     <a href="{{ route('terms.show') }}" class="hover:text-[var(--paper)] transition-colors">Terms</a>
                 </div>
                 <p class="font-mono text-xs tracking-wide text-[var(--mist)]">
-                    &copy; {{ date('Y') }} Dot.Projects. Project &amp; programme delivery for the Dot Ecosystem.
+                    &copy; {{ date('Y') }} Dot.Projects. Project delivery, part of the Dot ecosystem.
                 </p>
             </div>
         </footer>
