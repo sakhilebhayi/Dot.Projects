@@ -150,4 +150,32 @@ class ReportActivityToInfoDotTest extends TestCase
         $this->hubDown = true;
         $this->artisan('projects:report-activity')->expectsOutputToContain('1 not reached')->assertSuccessful();
     }
+
+    public function test_figures_count_team_projects_only_and_items_carry_kind_and_date(): void
+    {
+        $owner = $this->user('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+        $team = $this->company($owner);
+        $shop = $this->project($team, $owner, 'Shop fit', ['visibility' => 'team']);
+        $secret = $this->project($team, $owner, 'Secret', ['visibility' => 'private']);
+        $this->project($team, $owner, 'Planned', ['visibility' => 'team', 'status' => 'planning']);
+
+        $this->task($shop, 'Paint', '2026-12-08', $owner);
+        $this->task($shop, 'Lights', '2026-12-10', $owner);
+        $this->task($secret, 'Hidden late', '2026-12-01', $owner);
+        $done = $this->task($shop, 'Shelves', null, $owner, 'done');
+        $done->forceFill(['completed_at' => '2026-12-08 12:00:00'])->save();
+        Milestone::create(['project_id' => $shop->id, 'title' => 'Open', 'due_date' => '2026-12-12', 'status' => 'pending', 'sort_order' => 1]);
+        Milestone::create(['project_id' => $secret->id, 'title' => 'Hidden', 'due_date' => '2026-12-11', 'status' => 'pending', 'sort_order' => 1]);
+
+        $this->artisan('projects:report-activity')->assertSuccessful();
+        $report = $this->reports[0];
+
+        $figures = collect($report['summary'])->mapWithKeys(fn ($f) => [$f['label'] => $f['count']])->all();
+        $this->assertSame(['Active projects' => 1, 'Tasks overdue' => 1, 'Milestones this week' => 1, 'Done this week' => 1], $figures);
+        $this->assertTrue(collect($report['summary'])->every(fn ($f) => ! isset($f['audience'])));
+
+        $items = collect($report['items'])->keyBy('title');
+        $this->assertSame(['overdue', '2026-12-08'], [$items['Paint in Shop fit']['kind'], $items['Paint in Shop fit']['due']]);
+        $this->assertSame(['due_today', '2026-12-10'], [$items['Lights in Shop fit']['kind'], $items['Lights in Shop fit']['due']]);
+    }
 }
