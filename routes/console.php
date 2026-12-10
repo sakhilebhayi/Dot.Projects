@@ -15,6 +15,9 @@ Artisan::command('inspire', function () {
 Schedule::command('projects:check-milestones-due')->dailyAt('07:00');
 // Dated automation rules and waits (R-34 P9b); the sweep itself only acts 07:00 to 19:00 SAST.
 Schedule::command('automations:sweep')->hourlyAt(5)->withoutOverlapping(30)->onOneServer();
+
+// Business workspace W4: each linked company's waiting project work goes to its InfoDot workspace (nothing while Dot Connect is off).
+Schedule::command('projects:report-activity')->hourlyAt(15)->withoutOverlapping(30)->onOneServer();
 // Calls to other Dot platforms (R-34 P11a): the outbox is sent every minute and pruned nightly. Overlap locks expire
 // (EA-2, I-03): Laravel's default is 24 hours, so one killed run would have stopped every email for a day.
 Schedule::command('integrations:deliver')->everyMinute()->withoutOverlapping(10)->onOneServer();
