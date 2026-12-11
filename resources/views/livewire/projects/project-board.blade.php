@@ -2,6 +2,14 @@
     {{-- What a move did, for screen readers (EA-8, A-01); focus goes back to the moved card's select by the pg-focus event. --}}
     <p id="board-announce" class="pg-sr" role="status" aria-live="polite" aria-atomic="true">{{ $announcement }}</p>
     @php($canEdit = auth()->user()->can('update', $project))
+    @if ($processStep)
+        <div class="pg-notice" role="note">
+            <span>This project is a step of a business process in InfoDot{{ $processStep->context ? ': '.$processStep->context : '' }}. Closing it once the work is done ticks that step.</span>
+            @if ($processStepLink)
+                <a href="{{ $processStepLink }}" class="pg-btn pg-btn--ghost pg-btn--sm" rel="noopener">See the step in InfoDot</a>
+            @endif
+        </div>
+    @endif
     @if ($project->status === 'pending_closure_approval')
         <div class="pg-notice" role="status">
             @can('closeProject', $project)

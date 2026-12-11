@@ -4,6 +4,7 @@ namespace App\Livewire\Projects;
 
 use App\Models\Milestone;
 use App\Models\Project;
+use App\Models\ProjectsInfoDotWork;
 use App\Models\ProjectTask;
 use App\Models\User;
 use App\Notifications\TaskAssignedNotification;
@@ -235,6 +236,13 @@ class ProjectBoard extends Component
 
     public function render(): View
     {
-        return view('livewire.projects.project-board');
+        $processStep = ProjectsInfoDotWork::where('project_id', $this->project->id)->latest('id')->first(['context', 'link']);
+        $link = (string) $processStep?->link;
+
+        return view('livewire.projects.project-board', [
+            'processStep' => $processStep,
+            // Only a web address is linked; anything else InfoDot sent stays text.
+            'processStepLink' => preg_match('#^https?://#i', $link) === 1 ? $link : null,
+        ]);
     }
 }
