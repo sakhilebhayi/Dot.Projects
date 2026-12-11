@@ -58,6 +58,14 @@ class Project extends Model
 
     protected static function booted(): void
     {
+        // A project made for an InfoDot process step: InfoDot hears when it is finished, opened again, archived or deleted.
+        static::saved(function (self $project): void {
+            if ($project->wasChanged(['status', 'archived_at'])) {
+                ProjectsInfoDotWork::reportFor($project->id);
+            }
+        });
+        static::deleting(fn (self $project) => ProjectsInfoDotWork::reportFor($project->id));
+
         // Private projects are invisible to everyone outside them, in every query, by default.
         // Policies read with withoutTeamScope() and check canBeSeenBy() themselves.
         static::addGlobalScope('private', function (Builder $builder): void {
@@ -272,6 +280,8 @@ class Project extends Model
             ->update(['status' => $to, 'updated_at' => now()] + $extra)) === 1;
         if ($moved) {
             $this->refresh();
+            // A one-statement update fires no model events, so a process step behind this project is told here.
+            ProjectsInfoDotWork::reportFor($this->id);
         }
 
         return $moved;
