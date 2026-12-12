@@ -49,13 +49,21 @@ if (window.Livewire) hookBusy(); else document.addEventListener('livewire:init',
 // Focus handoff (EA-8, A-01/A-04): a view or the server says `pg-focus` with an element id (Alpine $dispatch, or Livewire's
 // $this->dispatch) and focus goes there once it exists. A confirm that swaps a button for a prompt would otherwise drop
 // focus to the page; the moved card's select would lose it when the board re-renders. Gives up after about 2 seconds.
+// Once focus has landed it is only put back if a re-render dropped it to the page: focus the person has since moved to
+// another control (Tab, a shortcut, the notification bell) stays where they put it.
 const focusWhenThere = (id) => {
     let tries = 0;
+    let landed = false;
     const go = () => {
         const el = id ? document.getElementById(id) : null;
+        const active = document.activeElement;
+        if (landed && active && active !== document.body && active !== el) return;
         if (el && !el.disabled) {
             el.focus();
-            if (document.activeElement === el && tries > 1) return;
+            if (document.activeElement === el) {
+                landed = true;
+                if (tries > 1) return;
+            }
         }
         if (++tries < 40) setTimeout(go, 50);
     };
