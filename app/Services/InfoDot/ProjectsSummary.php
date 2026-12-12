@@ -48,7 +48,7 @@ class ProjectsSummary implements SummaryProvider
                 'projects_past_due' => $open()->whereNotNull('projects.due_date')->whereDate('projects.due_date', '<', $today)->count(),
                 'projects_on_hold' => $open()->where('projects.status', 'on_hold')->count(),
                 'projects_waiting_for_closure_approval' => $open()->where('projects.status', 'pending_closure_approval')->count(),
-                'projects_completed_in_the_last_90_days' => $seen()->where('projects.status', 'completed')->where('projects.updated_at', '>=', now()->subDays(90))->count(),
+                'projects_completed_in_the_last_90_days' => $seen()->where('projects.status', 'completed')->where('projects.closure_reviewed_at', '>=', now()->subDays(90))->count(),
                 'open_tasks_in_open_projects' => $tasks()->count(),
                 'overdue_tasks_in_open_projects' => $tasks()->whereNotNull('project_tasks.due_date')->whereDate('project_tasks.due_date', '<', $today)->count(),
                 'live_risks_in_open_projects' => ProjectRisk::query()->whereIn('project_id', $openIds)->whereIn('status', ProjectRisk::LIVE)->count(),

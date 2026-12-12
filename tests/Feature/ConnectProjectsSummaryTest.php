@@ -50,7 +50,8 @@ class ConnectProjectsSummaryTest extends TestCase
 
             $late = $project(['due_date' => now()->subDays(5)]);
             $project(['status' => 'on_hold']);
-            $project(['status' => 'completed']);
+            $project(['status' => 'completed', 'closure_reviewed_at' => now()->subDays(3)]);
+            $project(['status' => 'completed', 'closure_reviewed_at' => now()->subDays(200)]);
             $project(['visibility' => 'private']);
 
             ProjectTask::query()->forceCreate(['project_id' => $late->id, 'title' => 'Order the counter', 'status' => 'todo', 'due_date' => now()->subDay()]);
