@@ -774,6 +774,8 @@ button.pg-rm-cell:focus-visible, .pg-rm-cell.is-on { outline: 2px solid var(--pg
 .pg-src-none { margin: 4px 0 6px; font-size: 12.5px; color: var(--pg-muted); max-width: 52ch; }
 /* T5: finding a template on the New project screen and the Templates page. */
 .pg-tplfind { margin: 0 0 6px; }
+.pg-src-why { margin: 0 0 6px; font-size: 12.5px; color: var(--pg-muted); max-width: 52ch; }
+.pg-src-why--card { margin: 0 0 4px; font-size: 13px; max-width: 70ch; }
 .pg-tplfind .pg-help { min-height: 1.35em; margin: 4px 0 0; }
 .pg-tplnone { display: grid; gap: 8px; justify-items: start; margin: 12px 0 4px; padding: 12px 0 0; border-top: 1px solid var(--pg-rule); font-size: 13px; color: var(--pg-muted); }
 .pg-tplnone p { margin: 0; max-width: 52ch; }

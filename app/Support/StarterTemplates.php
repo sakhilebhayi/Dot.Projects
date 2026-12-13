@@ -23,7 +23,36 @@ final class StarterTemplates
         'general' => 'General business',
     ];
 
-    /** @return array<string, array{name: string, industry: string, methodology: string, description: string, structure: array<string, mixed>}> */
+    /**
+     * "For your business": the starters for an InfoDot journey stage that suit any business, general business first,
+     * then in library order.
+     *
+     * @return list<string> starter keys
+     */
+    public static function forStage(string $stage, int $limit = 3): array
+    {
+        $found = [];
+        foreach (self::ANY_BUSINESS as $industry) {
+            foreach (self::all() as $key => $t) {
+                if ($t['industry'] === $industry && in_array($stage, $t['stages'], true)) {
+                    $found[] = $key;
+                }
+            }
+        }
+
+        return array_slice($found, 0, $limit);
+    }
+
+    /**
+     * Industries whose starters suit any business, so they may lead "For your business" (T5); the others suit only
+     * their own industry and wait in their group.
+     */
+    public const ANY_BUSINESS = ['general', 'services'];
+
+    /** InfoDot's journey stages a starter can be tagged with (connected template library T5, owner decision 2026-12-13). */
+    public const STAGES = ['start', 'manage', 'grow'];
+
+    /** @return array<string, array{name: string, industry: string, methodology: string, description: string, stages: list<string>, structure: array<string, mixed>}> */
     public static function all(): array
     {
         return [
@@ -32,6 +61,7 @@ final class StarterTemplates
                 'industry' => 'mining',
                 'methodology' => 'cpm',
                 'description' => 'A plant or section shut down for a fixed window: plan the work, prepare, isolate, execute, start up.',
+                'stages' => ['manage'],
                 'structure' => self::plan([
                     ['Plan the shutdown', [['Agree the scope and the list of work', 5], ['Name the shutdown team and contractors', 3, true], ['Write the isolation and permit plan', 4], ['Order spares and consumables', 2, true]]],
                     ['Prepare', [['Inspect the equipment before the window', 3], ['Stage spares, tools and scaffolding', 3, true], ['Brief every contractor on site safety', 1]]],
@@ -53,6 +83,7 @@ final class StarterTemplates
                 'industry' => 'mining',
                 'methodology' => 'hybrid',
                 'description' => 'New equipment chosen, delivered, commissioned and handed to the people who will run it.',
+                'stages' => ['grow'],
                 'structure' => self::plan([
                     ['Select and order', [['Write the requirement', 5], ['Compare suppliers and quotes', 10], ['Approve and place the order', 3]]],
                     ['Prepare the site', [['Prepare the foundations and services', 15], ['Plan delivery and access', 3, true]]],
@@ -71,6 +102,7 @@ final class StarterTemplates
                 'industry' => 'construction',
                 'methodology' => 'stage_gate',
                 'description' => 'From design and approvals to procurement, site works, inspections and handover.',
+                'stages' => ['manage'],
                 'structure' => self::plan([
                     ['Design and approvals', [['Agree the brief with the client', 5], ['Prepare the drawings', 20], ['Submit plans for approval', 2], ['Prepare the bill of quantities', 10, true]]],
                     ['Procurement', [['Tender the subcontract packages', 15], ['Appoint subcontractors', 5], ['Order long-lead materials', 5, true]]],
@@ -92,6 +124,7 @@ final class StarterTemplates
                 'industry' => 'technology',
                 'methodology' => 'scrum',
                 'description' => 'Four two-week sprints, each planned, built, tested and reviewed, then a release.',
+                'stages' => ['manage'],
                 'structure' => self::plan(array_merge(array_map(fn ($n) => ["Sprint {$n}", [['Plan the sprint', 1], ['Build and review the sprint\'s stories', 10], ['Test the sprint\'s work', 2], ['Sprint review and retrospective', 1]]], range(1, 4)),
                     [['Release', [['Test the release candidate', 3], ['Deploy to production', 1], ['Watch production for a week', 5]]]]), [
                         'risks' => [['title' => 'Scope grows during the sprints', 'category' => 'scope', 'probability' => 3, 'impact' => 3],
@@ -105,6 +138,7 @@ final class StarterTemplates
                 'industry' => 'manufacturing',
                 'methodology' => 'waterfall',
                 'description' => 'A new line or machine specified, installed and commissioned with as little lost production as possible.',
+                'stages' => ['grow'],
                 'structure' => self::plan([
                     ['Specify and order', [['Agree the specification with production', 5], ['Order the equipment', 3]]],
                     ['Prepare the floor', [['Plan the downtime with production', 3], ['Prepare foundations, power and air', 10, true]]],
@@ -123,6 +157,7 @@ final class StarterTemplates
                 'industry' => 'services',
                 'methodology' => 'milestone',
                 'description' => 'A client project from kick-off through discovery and delivery to the client\'s approval.',
+                'stages' => ['start', 'manage'],
                 'structure' => self::plan([
                     ['Kick-off', [['Confirm scope, fees and contacts', 2], ['Kick-off meeting', 1]]],
                     ['Discovery', [['Interviews and information gathering', 10], ['Findings agreed with the client', 3]]],
@@ -141,6 +176,7 @@ final class StarterTemplates
                 'industry' => 'general',
                 'methodology' => 'kanban',
                 'description' => 'Plan the campaign, make the material, run it and measure what it did.',
+                'stages' => ['start', 'grow'],
                 'structure' => self::plan([
                     ['Plan', [['Agree the goal and the audience', 2], ['Choose channels and the budget', 3]]],
                     ['Create', [['Write the copy', 5], ['Design the material', 5, true], ['Approve the material', 2]]],
@@ -156,6 +192,7 @@ final class StarterTemplates
                 'industry' => 'general',
                 'methodology' => 'milestone',
                 'description' => 'Get a new product or service ready to sell: offer, operations, people and launch.',
+                'stages' => ['start', 'grow'],
                 'structure' => self::plan([
                     ['Shape the offer', [['Define the product and its price', 10], ['Test it with a few customers', 10]]],
                     ['Get ready to sell', [['Set up stock or delivery', 15], ['Train the people who sell and support it', 5, true], ['Prepare launch material', 10, true]]],
@@ -171,6 +208,7 @@ final class StarterTemplates
                 'industry' => 'general',
                 'methodology' => 'lean',
                 'description' => 'Understand how something works today, try a change, measure it and make it the standard.',
+                'stages' => ['manage'],
                 'structure' => self::plan([
                     ['Understand today', [['Map how the work is done now', 5], ['Measure the starting point', 5, true]]],
                     ['Try a change', [['Choose one change to try', 2], ['Run the trial', 10]]],

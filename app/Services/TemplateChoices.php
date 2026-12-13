@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\ProjectTemplate;
 use App\Models\Team;
 use App\Models\User;
+use App\Services\InfoDot\CompanyJourney;
 use App\Support\StarterTemplates;
 use Illuminate\Support\Collection;
 
@@ -15,20 +16,25 @@ use Illuminate\Support\Collection;
  */
 class TemplateChoices
 {
-    public function __construct(private ProjectTemplates $templates, private TemplateUses $uses) {}
+    public function __construct(private ProjectTemplates $templates, private TemplateUses $uses, private CompanyJourney $journey) {}
 
     /**
      * @param  string  $keep  the reference already chosen ("" for none), kept in the list whatever the search
      * @param  bool  $pullRecent  true: a recently used template is listed only under Recently used (the New project
      *                            screen's radio group, where one option must not appear twice); false: also in its own group
-     * @return array{recent: list<array{ref: string, name: string, description: ?string, methodology: ?string, industry: ?string, structure: array<string, mixed>, model: ?ProjectTemplate}>, own: Collection<int, ProjectTemplate>, ownTotal: int, starters: Collection<array-key, Collection<string, array{name: string, industry: string, methodology: string, description: string, structure: array<string, mixed>}>>, matching: int}
+     * @return array{forYou: array{company: string, stage: string, stage_name: string, level: int|null, level_name: string|null, about: string, templates: list<array{ref: string, name: string, description: ?string, methodology: ?string, industry: ?string, structure: array<string, mixed>, model: ?ProjectTemplate}>}|null, recent: list<array{ref: string, name: string, description: ?string, methodology: ?string, industry: ?string, structure: array<string, mixed>, model: ?ProjectTemplate}>, own: Collection<int, ProjectTemplate>, ownTotal: int, starters: Collection<array-key, Collection<string, array{name: string, industry: string, methodology: string, description: string, stages: list<string>, structure: array<string, mixed>}>>, matching: int}
      */
     public function for(Team $team, User $user, string $find = '', string $keep = '', bool $pullRecent = true): array
     {
         $find = mb_substr(trim($find), 0, 100);
+        $forYou = $find === '' ? $this->forYou($user, $team) : null;
+        $shownFirst = $forYou === null ? [] : array_flip(array_column($forYou['templates'], 'ref'));
         $recent = $find === '' ? $this->uses->recent($user, $team) : [];
-        $skip = $pullRecent ? array_flip(array_column($recent, 'ref')) : [];
-        $matching = count($recent);
+        if ($pullRecent) {
+            $recent = array_values(array_filter($recent, fn (array $t): bool => ! isset($shownFirst[$t['ref']])));
+        }
+        $skip = $pullRecent ? $shownFirst + array_flip(array_column($recent, 'ref')) : [];
+        $matching = count($recent) + count($shownFirst);
 
         $all = $this->templates->forTeam($team);
         $own = $all->filter(function (ProjectTemplate $t) use ($find, $keep, $skip, &$matching): bool {
@@ -53,6 +59,30 @@ class TemplateChoices
             return $hit || $ref === $keep;
         })->groupBy('industry', true);
 
-        return ['recent' => $recent, 'own' => $own, 'ownTotal' => $all->count(), 'starters' => $starters, 'matching' => $matching];
+        return ['forYou' => $forYou, 'recent' => $recent, 'own' => $own, 'ownTotal' => $all->count(), 'starters' => $starters, 'matching' => $matching];
+    }
+
+    /**
+     * "For your business": the starters for the business's InfoDot journey stage, and why. Null when the stage is not
+     * known (Connect off, a personal team, an account or business not linked, InfoDot out of reach).
+     *
+     * @return array{company: string, stage: string, stage_name: string, level: int|null, level_name: string|null, about: string, templates: list<array{ref: string, name: string, description: ?string, methodology: ?string, industry: ?string, structure: array<string, mixed>, model: ?ProjectTemplate}>}|null
+     */
+    private function forYou(User $user, Team $team): ?array
+    {
+        $journey = $this->journey->for($user, $team);
+        if ($journey === null) {
+            return null;
+        }
+        $templates = array_values(array_filter(array_map(
+            fn (string $key) => $this->templates->find($team, 'starter:'.$key),
+            StarterTemplates::forStage($journey['stage']),
+        )));
+
+        return $templates === [] ? null : $journey + [
+            'company' => (string) $team->name,
+            'about' => CompanyJourney::STAGES[$journey['stage']],
+            'templates' => $templates,
+        ];
     }
 }
