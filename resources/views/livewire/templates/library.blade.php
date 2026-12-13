@@ -18,11 +18,52 @@
     <div class="pg-titlerow">
         <div>
             <h1 class="pg-title">Templates</h1>
-            <p class="pg-finding">@if ($own->isEmpty()){{ auth()->user()->currentTeam->name }} has no templates of its own yet; {{ collect($starters)->flatten(1)->count() }} starters are ready to begin from.@else{{ auth()->user()->currentTeam->name }} has {{ $own->count() }} {{ Str::plural('template', $own->count()) }} of its own, {{ $own->sum('uses') ? 'used '.$own->sum('uses').' '.Str::plural('time', $own->sum('uses')) : 'not used yet' }}.@endif A template brings phases, tasks, gates, risks and budget lines; never people, progress or amounts.</p>
+            @php
+                $count = $ownTotal->count();
+                $used = $ownTotal->sum('uses');
+                $finding = $count === 0
+                    ? auth()->user()->currentTeam->name.' has no templates of its own yet; '.$starterTotal.' starters are ready to begin from.'
+                    : auth()->user()->currentTeam->name.' has '.$count.' '.Str::plural('template', $count).' of its own, '.($used ? 'used '.$used.' '.Str::plural('time', $used) : 'not used yet').'.';
+            @endphp
+            <p class="pg-finding">{{ $finding }} A template brings phases, tasks, gates, risks and budget lines; never people, progress or amounts.</p>
         </div>
         @if ($canCreate)<div class="pg-actions"><a href="{{ route('projects.create') }}" class="pg-btn pg-btn--primary">New project</a></div>@endif
     </div>
 
+    @php
+        $searching = trim($find) !== '';
+        $found = match (true) { ! $searching => '', $matching === 0 => 'No template matches.', $matching === 1 => '1 template matches.', default => $matching.' templates match.' };
+    @endphp
+    <div class="pg-field pg-tplfind pg-tplfind--page">
+        <label for="tpl-find" class="pg-label">Find a template</label>
+        <input id="tpl-find" type="search" wire:model.live.debounce.250ms="find" maxlength="100" class="pg-input" placeholder="Shutdown, launch, client…" autocomplete="off">
+        <p class="pg-help" role="status" aria-live="polite">{{ $found }}</p>
+    </div>
+
+    @if ($recent !== [])
+        <section class="pg-card" aria-labelledby="recent-h" style="margin-bottom:var(--pg-gap)">
+            <div class="pg-card-head"><h2 id="recent-h">Recently used</h2><small>The templates you last started a project from here</small></div>
+            @foreach ($recent as $t)
+                <div class="pg-tpl" wire:key="r-{{ $t['ref'] }}">
+                    <div class="pg-tpl-what">
+                        <b>{{ $t['name'] }}</b>
+                        @if ($t['description'])<span class="pg-tpl-desc">{{ $t['description'] }}</span>@endif
+                        <span>{{ $t['methodology'] && isset($methods[$t['methodology']]) ? $methods[$t['methodology']][0].'. ' : '' }}{{ $adds($t['structure']) }}</span>
+                    </div>
+                    <div class="pg-actions">@if ($canCreate)<a href="{{ route('projects.create', ['template' => $t['ref']]) }}" class="pg-btn pg-btn--secondary pg-btn--sm">Use</a>@endif</div>
+                </div>
+            @endforeach
+        </section>
+    @endif
+
+    @if ($searching && $matching === 0)
+        <div class="pg-card pg-tplnone pg-tplnone--page">
+            <p>No template matches “{{ Str::limit(trim($find), 40) }}”. Try a shorter word.</p>
+            <button type="button" class="pg-btn pg-btn--ghost pg-btn--sm" wire:click="$set('find', '')">Clear the search</button>
+        </div>
+    @endif
+
+    @if (! $searching || $own->isNotEmpty())
     <section class="pg-card" aria-labelledby="own-h">
         <div class="pg-card-head"><h2 id="own-h">{{ auth()->user()->currentTeam->name }}'s templates</h2><small>Saved from projects, in each project's settings</small></div>
         @forelse ($own as $t)
@@ -57,7 +98,9 @@
             <p class="pg-empty pg-tpl-none">None yet. When a project is shaped the way {{ auth()->user()->currentTeam->name }} works, open its settings and save it as a template: its phases, tasks, checklists, dependencies, gates, risks and budget lines come along, its people, progress and amounts do not.</p>
         @endforelse
     </section>
+    @endif
 
+    @if ($starters->isNotEmpty())
     <section class="pg-card" aria-labelledby="starter-h" style="margin-top:var(--pg-gap)">
         <div class="pg-card-head"><h2 id="starter-h">Starters</h2><small>First structures for common kinds of project, to edit</small></div>
         @foreach ($starters as $industry => $group)
@@ -78,4 +121,5 @@
             @endforeach
         @endforeach
     </section>
+    @endif
 </div>

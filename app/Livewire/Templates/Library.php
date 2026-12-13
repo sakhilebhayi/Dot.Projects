@@ -6,6 +6,7 @@ use App\Models\ProjectTemplate;
 use App\Models\Team;
 use App\Models\User;
 use App\Services\ProjectTemplates;
+use App\Services\TemplateChoices;
 use App\Support\StarterTemplates;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -23,6 +24,9 @@ class Library extends Component
     public string $name = '';
 
     public string $description = '';
+
+    /** T5: narrows the business's templates and the starters. */
+    public string $find = '';
 
     private function me(): User
     {
@@ -79,9 +83,15 @@ class Library extends Component
     {
         $team = $this->team();
 
+        $choices = app(TemplateChoices::class)->for($team, $this->me(), $this->find, pullRecent: false);
+
         return view('livewire.templates.library', [
-            'own' => $templates->forTeam($team),
-            'starters' => collect(StarterTemplates::all())->groupBy('industry', true),
+            'recent' => $choices['recent'],
+            'own' => $choices['own'],
+            'starters' => $choices['starters'],
+            'matching' => $choices['matching'],
+            'ownTotal' => $templates->forTeam($team),
+            'starterTotal' => count(StarterTemplates::all()),
             'canCreate' => $this->me()->hasTeamPermission($team, 'create'),
         ]);
     }

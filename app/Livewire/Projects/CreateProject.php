@@ -9,8 +9,9 @@ use App\Models\Team;
 use App\Services\Activity;
 use App\Services\AiProjectPlannerService;
 use App\Services\ProjectTemplates;
+use App\Services\TemplateChoices;
+use App\Services\TemplateUses;
 use App\Support\Methodologies;
-use App\Support\StarterTemplates;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -46,6 +47,9 @@ class CreateProject extends Component
 
     /** How the project is run (Methodologies::ALL), or '' for not said. */
     public string $methodology = '';
+
+    /** T5: narrows the templates offered; the one already chosen stays. */
+    public string $find = '';
 
     public bool $generating = false;
 
@@ -109,6 +113,7 @@ class CreateProject extends Component
                 'name' => trim($this->name), 'description' => trim($this->description) ?: null, 'visibility' => $this->visibility,
                 'methodology' => $this->methodology ?: null, 'start' => Carbon::parse($this->startDate), 'due' => $this->dueDate !== '' ? Carbon::parse($this->dueDate) : null,
             ]);
+            app(TemplateUses::class)->record(auth()->user(), $team, $this->source);
             session()->flash('flash.banner', 'Made from the template. Every task is not started yet, with no one assigned: change anything to fit.');
             $this->redirect(route('projects.show', $project));
 
@@ -221,9 +226,14 @@ class CreateProject extends Component
         $team = $this->resolveCurrentTeam();
         $templates = app(ProjectTemplates::class);
 
+        $choices = $team ? app(TemplateChoices::class)->for($team, auth()->user(), $this->find, $this->source) : null;
+
         return view('livewire.projects.create-project', [
-            'own' => $team ? $templates->forTeam($team) : collect(),
-            'starters' => collect(StarterTemplates::all())->groupBy('industry', true),
+            'recent' => $choices['recent'] ?? [],
+            'own' => $choices['own'] ?? collect(),
+            'ownTotal' => $choices['ownTotal'] ?? 0,
+            'starters' => $choices['starters'] ?? collect(),
+            'matching' => $choices['matching'] ?? 0,
             'chosen' => $team && $this->source !== '' ? $templates->find($team, $this->source) : null,
         ]);
     }
