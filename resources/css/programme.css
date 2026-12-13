@@ -772,6 +772,11 @@ button.pg-rm-cell:focus-visible, .pg-rm-cell.is-on { outline: 2px solid var(--pg
 .pg-src-what span { display: block; font-size: 12.5px; color: var(--pg-muted); margin-top: 1px; }
 .pg-src-group { margin: 16px 0 4px; font-size: 12.5px; font-weight: 600; color: var(--pg-ink); }
 .pg-src-none { margin: 4px 0 6px; font-size: 12.5px; color: var(--pg-muted); max-width: 52ch; }
+/* T5: finding a template on the New project screen and the Templates page. */
+.pg-tplfind { margin: 0 0 6px; }
+.pg-tplfind .pg-help { min-height: 1.35em; margin: 4px 0 0; }
+.pg-tplnone { display: grid; gap: 8px; justify-items: start; margin: 12px 0 4px; padding: 12px 0 0; border-top: 1px solid var(--pg-rule); font-size: 13px; color: var(--pg-muted); }
+.pg-tplnone p { margin: 0; max-width: 52ch; }
 .pg-tdesc { margin: 0 0 12px; font-size: 13.5px; max-width: 70ch; }
 .pg-tphases { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 0; }
 .pg-tphases li { padding: 9px 0; border-top: 1px solid var(--pg-rule); }
@@ -1356,3 +1361,5 @@ html.pg-is-busy::after {
 .pg-notif-pages { margin-top: 16px; }
 .pg-confirm-prompt { margin: 0 0 8px; }
 .pg-confirm-inline { display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pg-tplfind--page { max-width: 420px; margin: 0 0 var(--pg-gap); }
+.pg-tplnone--page { margin: 0 0 var(--pg-gap); padding: 16px 18px; border-top: 0; }

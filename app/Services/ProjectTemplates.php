@@ -70,6 +70,26 @@ final class ProjectTemplates
     }
 
     /**
+     * T5 search: every word of the query is found in the template's name, what it is for, or its industry. An empty query
+     * matches everything.
+     *
+     * @param  list<?string>  $fields
+     */
+    public static function matches(array $fields, string $query): bool
+    {
+        $words = preg_split('/\s+/', mb_strtolower(trim($query)), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $haystack = mb_strtolower(implode(' ', array_filter($fields)));
+
+        foreach ($words as $word) {
+            if (! str_contains($haystack, $word)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
      * What a template adds, counted for its row and preview.
      *
      * @param  array<string, mixed>  $s

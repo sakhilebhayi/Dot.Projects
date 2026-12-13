@@ -15,20 +15,46 @@
 <div class="pg-grid pg-new">
     <section class="pg-card pg-s5 pg-new-from" aria-labelledby="from-h">
         <div class="pg-card-head"><h2 id="from-h">How to start</h2><a href="{{ route('templates.index') }}">Templates</a></div>
+        @php
+            $searching = trim($find) !== '';
+            $teamName = auth()->user()->currentTeam?->name ?? 'Your business';
+            $found = match (true) { ! $searching => '', $matching === 0 => 'No template matches.', $matching === 1 => '1 template matches.', default => $matching.' templates match.' };
+        @endphp
+        <div class="pg-field pg-tplfind">
+            <label for="tpl-find" class="pg-label">Find a template</label>
+            <input id="tpl-find" type="search" wire:model.live.debounce.250ms="find" maxlength="100" class="pg-input" placeholder="Shutdown, launch, client…" autocomplete="off">
+            <p class="pg-help" role="status" aria-live="polite">{{ $found }}</p>
+        </div>
         <div role="radiogroup" aria-labelledby="from-h">
             <label class="pg-src">
                 <input type="radio" wire:model.live="source" value="" class="pg-src-in">
                 <span class="pg-src-what"><b>Blank project</b><span>A name is enough. Add milestones, tasks and people as you go.</span></span>
             </label>
 
-            <p class="pg-src-group">{{ auth()->user()->currentTeam?->name ?? 'Your business' }}'s templates</p>
+            @if ($recent !== [])
+                <p class="pg-src-group">Recently used</p>
+                @foreach ($recent as $t)
+                    <label class="pg-src" wire:key="recent-{{ $t['ref'] }}">
+                        <input type="radio" wire:model.live="source" value="{{ $t['ref'] }}" class="pg-src-in">
+                        <span class="pg-src-what"><b>{{ $t['name'] }}</b><span>{{ $summary($t['structure'], $t['methodology']) }}</span></span>
+                    </label>
+                @endforeach
+            @endif
+
+            @if (! $searching || $own->isNotEmpty())
+                <p class="pg-src-group">{{ $teamName }}'s templates</p>
+            @endif
             @forelse ($own as $t)
                 <label class="pg-src" wire:key="own-{{ $t->id }}">
                     <input type="radio" wire:model.live="source" value="team:{{ $t->id }}" class="pg-src-in">
                     <span class="pg-src-what"><b>{{ $t->name }}</b><span>{{ $summary($t->structure, $t->methodology) }}</span></span>
                 </label>
             @empty
-                <p class="pg-src-none">None yet. Shape a project the way your business works, then save it as a template from its settings.</p>
+                @if (! $searching && $ownTotal === 0)
+                    <p class="pg-src-none">None yet. Shape a project the way your business works, then save it as a template from its settings.</p>
+                @elseif (! $searching)
+                    <p class="pg-src-none">Only the ones under Recently used.</p>
+                @endif
             @endforelse
 
             @foreach ($starters as $industry => $group)
@@ -40,6 +66,13 @@
                     </label>
                 @endforeach
             @endforeach
+
+            @if ($searching && $matching === 0)
+                <div class="pg-tplnone">
+                    <p>No template matches “{{ Str::limit(trim($find), 40) }}”. Try a shorter word, or start blank.</p>
+                    <button type="button" class="pg-btn pg-btn--ghost pg-btn--sm" wire:click="$set('find', '')">Clear the search</button>
+                </div>
+            @endif
         </div>
     </section>
 
