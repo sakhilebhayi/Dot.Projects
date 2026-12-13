@@ -40,6 +40,28 @@
         <p class="pg-help" role="status" aria-live="polite">{{ $found }}</p>
     </div>
 
+    @if ($forYou)
+        @php
+            $where = $forYou['company'].' is in the '.$forYou['stage_name'].' stage on InfoDot'
+                .($forYou['level'] && $forYou['level_name'] ? ' (level '.$forYou['level'].', '.$forYou['level_name'].')' : '')
+                .': '.Str::lcfirst(rtrim($forYou['about'], '.')).'.';
+        @endphp
+        <section class="pg-card" aria-labelledby="foryou-h" style="margin-bottom:var(--pg-gap)">
+            <div class="pg-card-head"><h2 id="foryou-h">For your business</h2><small>From InfoDot, by the stage your business is at</small></div>
+            <p class="pg-src-why pg-src-why--card">{{ $where }} These starters fit any kind of business.</p>
+            @foreach ($forYou['templates'] as $t)
+                <div class="pg-tpl" wire:key="f-{{ $t['ref'] }}">
+                    <div class="pg-tpl-what">
+                        <b>{{ $t['name'] }}</b>
+                        @if ($t['description'])<span class="pg-tpl-desc">{{ $t['description'] }}</span>@endif
+                        <span>{{ $t['methodology'] && isset($methods[$t['methodology']]) ? $methods[$t['methodology']][0].'. ' : '' }}{{ $adds($t['structure']) }}</span>
+                    </div>
+                    <div class="pg-actions">@if ($canCreate)<a href="{{ route('projects.create', ['template' => $t['ref']]) }}" class="pg-btn pg-btn--secondary pg-btn--sm">Use</a>@endif</div>
+                </div>
+            @endforeach
+        </section>
+    @endif
+
     @if ($recent !== [])
         <section class="pg-card" aria-labelledby="recent-h" style="margin-bottom:var(--pg-gap)">
             <div class="pg-card-head"><h2 id="recent-h">Recently used</h2><small>The templates you last started a project from here</small></div>

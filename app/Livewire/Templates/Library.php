@@ -86,6 +86,7 @@ class Library extends Component
         $choices = app(TemplateChoices::class)->for($team, $this->me(), $this->find, pullRecent: false);
 
         return view('livewire.templates.library', [
+            'forYou' => $choices['forYou'],
             'recent' => $choices['recent'],
             'own' => $choices['own'],
             'starters' => $choices['starters'],

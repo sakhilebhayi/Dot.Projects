@@ -31,6 +31,22 @@
                 <span class="pg-src-what"><b>Blank project</b><span>A name is enough. Add milestones, tasks and people as you go.</span></span>
             </label>
 
+            @if ($forYou)
+                @php
+                    $where = $forYou['company'].' is in the '.$forYou['stage_name'].' stage on InfoDot'
+                        .($forYou['level'] && $forYou['level_name'] ? ' (level '.$forYou['level'].', '.$forYou['level_name'].')' : '')
+                        .': '.Str::lcfirst(rtrim($forYou['about'], '.')).'.';
+                @endphp
+                <p class="pg-src-group">For your business</p>
+                <p class="pg-src-why">{{ $where }} These starters fit any kind of business.</p>
+                @foreach ($forYou['templates'] as $t)
+                    <label class="pg-src" wire:key="foryou-{{ $t['ref'] }}">
+                        <input type="radio" wire:model.live="source" value="{{ $t['ref'] }}" class="pg-src-in">
+                        <span class="pg-src-what"><b>{{ $t['name'] }}</b><span>{{ $summary($t['structure'], $t['methodology']) }}</span></span>
+                    </label>
+                @endforeach
+            @endif
+
             @if ($recent !== [])
                 <p class="pg-src-group">Recently used</p>
                 @foreach ($recent as $t)

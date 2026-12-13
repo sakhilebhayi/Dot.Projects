@@ -229,6 +229,7 @@ class CreateProject extends Component
         $choices = $team ? app(TemplateChoices::class)->for($team, auth()->user(), $this->find, $this->source) : null;
 
         return view('livewire.projects.create-project', [
+            'forYou' => $choices['forYou'] ?? null,
             'recent' => $choices['recent'] ?? [],
             'own' => $choices['own'] ?? collect(),
             'ownTotal' => $choices['ownTotal'] ?? 0,
