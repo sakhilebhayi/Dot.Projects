@@ -86,7 +86,9 @@ body.pg {
 .pg *, .pg *::before, .pg *::after { box-sizing: border-box; }
 :where(.pg) a { color: inherit; } /* zero specificity, so component colours (buttons) always win */
 .pg ::selection { background: var(--pg-critical-soft); color: var(--pg-ink); }
-.pg :focus-visible { outline: 2px solid var(--pg-ink); outline-offset: 2px; border-radius: 4px; }
+/* The Dot search pill (.dsr-filter) keeps its round ends and gold ring when focused (owner, 2026-12-15); :where() keeps
+   this rule as strong as it was for everything else. */
+.pg :focus-visible:where(:not(.dsr-filter)) { outline: 2px solid var(--pg-ink); outline-offset: 2px; border-radius: 4px; }
 .pg [x-cloak] { display: none !important; }
 .pg .material-symbols-rounded { font-size: 20px; line-height: 1; user-select: none; }
 /* Figures only (counts, money, dates in columns): tabular numerals. Not the body, so punctuation keeps its natural width. */

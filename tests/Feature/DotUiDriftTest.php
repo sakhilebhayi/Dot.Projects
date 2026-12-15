@@ -61,6 +61,9 @@ class DotUiDriftTest extends TestCase
             }
         }
         $this->assertSame([], $plain, 'a search box that is not the pill: give it the dsr-filter class or use <x-dot.filter-search>');
+
+        // The page's focus ring must not square the pill's ends.
+        $this->assertStringContainsString('.pg :focus-visible:where(:not(.dsr-filter))', (string) file_get_contents($this->root().'/resources/css/programme.css'));
     }
 
     public function test_every_shared_file_matches_the_manifest(): void
