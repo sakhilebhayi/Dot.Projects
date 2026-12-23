@@ -86,7 +86,9 @@ body.pg {
 .pg *, .pg *::before, .pg *::after { box-sizing: border-box; }
 :where(.pg) a { color: inherit; } /* zero specificity, so component colours (buttons) always win */
 .pg ::selection { background: var(--pg-critical-soft); color: var(--pg-ink); }
-.pg :focus-visible { outline: 2px solid var(--pg-ink); outline-offset: 2px; border-radius: 4px; }
+/* The Dot search pill (.dsr-filter) keeps its round ends and gold ring when focused (owner, 2026-12-15); :where() keeps
+   this rule as strong as it was for everything else. */
+.pg :focus-visible:where(:not(.dsr-filter)) { outline: 2px solid var(--pg-ink); outline-offset: 2px; border-radius: 4px; }
 .pg [x-cloak] { display: none !important; }
 .pg .material-symbols-rounded { font-size: 20px; line-height: 1; user-select: none; }
 /* Figures only (counts, money, dates in columns): tabular numerals. Not the body, so punctuation keeps its natural width. */
@@ -1164,14 +1166,6 @@ body.pg {
     --dsr-text-2: var(--pg-muted);
     --dsr-text-3: var(--pg-muted);
     --dsr-radius-panel: 8px;
-    /* the package derives the filter tokens from the ones above on :root, so they are restated here to follow the body values */
-    --dsr-filter-radius: 6px;
-    --dsr-filter-bg: var(--pg-surface);
-    --dsr-filter-ink: var(--pg-ink);
-    --dsr-filter-placeholder: var(--pg-muted);
-    --dsr-filter-border: var(--pg-control);
-    --dsr-filter-border-hover: var(--pg-muted);
-    --dsr-filter-border-focus: var(--pg-ink);
 }
 /* The shared header on The Programme's tokens (light and dark), mapped once on :root. The bar is the ground, the current page is an ink
    underline (the one blue stays for the critical path), the unread badge is the primary ink. */
