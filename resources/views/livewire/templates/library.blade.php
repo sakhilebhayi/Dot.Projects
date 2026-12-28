@@ -36,7 +36,7 @@
     @endphp
     <div class="pg-field pg-tplfind pg-tplfind--page">
         <label for="tpl-find" class="pg-label">Find a template</label>
-        <input id="tpl-find" type="search" wire:model.live.debounce.250ms="find" maxlength="100" class="pg-input" placeholder="Shutdown, launch, client…" autocomplete="off">
+        <input id="tpl-find" type="search" wire:model.live.debounce.250ms="find" maxlength="100" class="dsr-filter" placeholder="Shutdown, launch, client…" autocomplete="off">
         <p class="pg-help" role="status" aria-live="polite">{{ $found }}</p>
     </div>
 
