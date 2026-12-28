@@ -56,6 +56,7 @@ $source !== '' || stop('SOURCE_DATABASE is not named');
 $pg = new PDO(sprintf('pgsql:host=%s;port=%s;dbname=%s', getenv('SOURCE_HOST') ?: '127.0.0.1', getenv('SOURCE_PORT') ?: '5432', $source),
     (string) getenv('SOURCE_USERNAME'), (string) getenv('SOURCE_PASSWORD'), [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 $name = (string) getenv('DB_DATABASE');
+$name !== '' || stop('DB_DATABASE is not named');
 $maria = new PDO(sprintf('mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4', getenv('DB_HOST') ?: '127.0.0.1', getenv('DB_PORT') ?: '3306', $name),
     (string) getenv('DB_USERNAME'), (string) getenv('DB_PASSWORD'), [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_EMULATE_PREPARES => false]);
 // Strict, so that a value that does not fit stops the copy instead of being cut. UTC, as the application writes it.

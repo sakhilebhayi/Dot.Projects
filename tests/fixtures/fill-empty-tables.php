@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Schema;
 
 require __DIR__.'/../../vendor/autoload.php';
 (require __DIR__.'/../../bootstrap/app.php')->make(Kernel::class)->bootstrap();
+restore_exception_handler(); // so that a fault ends the script with an error, not with success
 app()->isProduction() && exit('never in production');
 
 $tables = Schema::getTableListing(schemaQualified: false);
@@ -51,9 +52,11 @@ for ($round = 0; $empty !== [] && $round < 20; $round++) {
                     default => $text($n),
                 };
             }
-            $filled += DB::table($table)->insert($row) ? 1 : 0;
+            $filled += DB::table($table)->insertOrIgnore($row);
         }
-        unset($empty[$k]);
+        if (DB::table($table)->exists()) {
+            unset($empty[$k]); // a table that takes one row for each company keeps the first
+        }
     }
 }
 echo count($tables)." tables, {$filled} rows added, ".count($empty).' still empty'.($empty ? ': '.implode(', ', $empty) : '')."\n";

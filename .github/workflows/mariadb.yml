@@ -73,12 +73,11 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
     env:
+      DB_DATABASE: projects
       SOURCE_DATABASE: projects
       SOURCE_USERNAME: postgres
     steps:
       - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
       - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2.35.0, pinned: third-party
         with:
           php-version: '8.4'
@@ -169,15 +168,6 @@ jobs:
           psql -h 127.0.0.1 -U postgres -c "create database race"
           NAME=race on_postgres php artisan migrate --force > /dev/null
           NAME=race on_postgres php tests/fixtures/together-race.php
-      - name: TEMPORARY - the code as it is live now, on PostgreSQL and on MariaDB
-        if: ${{ !cancelled() }}
-        continue-on-error: true
-        run: |
-          . ./on-postgres.sh
-          git checkout -q origin/main -- app
-          echo "== PostgreSQL"; NAME=race on_postgres php tests/fixtures/together-race.php || true
-          echo "== MariaDB"; DB_DATABASE=race php tests/fixtures/together-race.php || true
-          git checkout -q HEAD -- app
       - name: The set-up can be undone and made again
         if: ${{ !cancelled() }}
         env:
