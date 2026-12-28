@@ -318,7 +318,7 @@ class Ea8aPerformanceTest extends TestCase
         $work->setBaseline($p->fresh(), $boss, 'Two');
 
         $this->assertSame([1, 2], Baseline::query()->where('project_id', $p->id)->orderBy('number')->pluck('number')->all());
-        if (DB::getDriverName() === 'pgsql') {
+        if (DB::getDriverName() !== 'sqlite') {
             $this->assertNotEmpty(array_filter($queries, fn ($q) => str_contains($q, 'for update')));
         }
     }

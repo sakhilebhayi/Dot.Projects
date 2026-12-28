@@ -117,6 +117,7 @@ class VerifyRestore extends Command
     {
         $schema = $db->getSchemaBuilder();
 
-        return collect($schema->getTables())->pluck('name')->reject(fn ($t) => in_array($t, ['migrations', 'cache', 'cache_locks', 'sessions', 'jobs', 'job_batches', 'failed_jobs'], true))->sort()->values()->all();
+        // This database only: on MariaDB one user can see the databases of other applications too.
+        return collect($schema->getTables($schema->getCurrentSchemaListing()))->pluck('name')->reject(fn ($t) => in_array($t, ['migrations', 'cache', 'cache_locks', 'sessions', 'jobs', 'job_batches', 'failed_jobs'], true))->sort()->values()->all();
     }
 }
