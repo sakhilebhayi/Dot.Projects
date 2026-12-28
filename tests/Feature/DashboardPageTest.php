@@ -153,7 +153,7 @@ class DashboardPageTest extends TestCase
         $html = (string) $this->actingAs($this->boss)->get(route('dashboard'))->assertOk()->getContent();
         $this->assertStringContainsString('class="dot late', $html, 'the overdue milestone is drawn red');
         $this->assertStringContainsString('href="'.route('projects.show', $this->late).'" data-id="'.$this->late->id.'"', $html);
-        $this->assertStringContainsString('Kathu go-live: Site acceptance, was due 4 Nov 2026', $html);
+        $this->assertStringContainsString('Kathu go-live 4 Nov: Site acceptance, was due 4 Nov 2026', $html);
         $this->assertStringNotContainsString('Rival go', $html);
 
         $page = (string) $this->actingAs($ed)->get(route('dashboard'))->assertOk()->getContent();
