@@ -82,9 +82,9 @@
                             $cls = 'dot '.($h['late'] ? 'late ' : '').($at < 14 ? 'to-r ' : ($at > 86 ? 'to-l ' : '')).($h['id'] === $selectedId ? 'is-on' : '');
                         @endphp
                         @if ($mates->count() === 1)
-                            <a class="{{ $cls }}" href="{{ route('projects.show', $h['id']) }}" data-id="{{ $h['id'] }}" style="left:{{ $at }}%;--i:{{ $i }}" aria-label="{{ $h['name'] }}: {{ $h['ms'] }}, {{ $h['late'] ? 'was due' : 'due' }} {{ $h['on']->format('j M Y') }}"><span class="hl" aria-hidden="true">{{ $h['name'] }}<small>{{ $h['on']->format('j M') }}</small></span></a>
+                            <a class="{{ $cls }}" href="{{ route('projects.show', $h['id']) }}" data-id="{{ $h['id'] }}" style="left:{{ $at }}%;--i:{{ $i }}" aria-label="{{ $h['name'] }} {{ $h['on']->format('j M') }}: {{ $h['ms'] }}, {{ $h['late'] ? 'was due' : 'due' }} {{ $h['on']->format('j M Y') }}"><span class="hl" aria-hidden="true">{{ $h['name'] }} <small>{{ $h['on']->format('j M') }}</small></span></a>
                         @elseif ($lead)
-                            <a class="{{ $cls }} is-cluster" href="#projects" data-id="{{ $h['id'] }}" style="left:{{ $at }}%;--i:{{ $i }}" aria-label="{{ $mates->count() }} projects reach a milestone around {{ $h['on']->format('j M Y') }}: {{ $mates->pluck('name')->join(', ', ' and ') }}. Each is in the list below."><span class="hl" aria-hidden="true">{{ $mates->count() }} projects<small>around {{ $h['on']->format('j M') }}</small></span></a>
+                            <a class="{{ $cls }} is-cluster" href="#projects" data-id="{{ $h['id'] }}" style="left:{{ $at }}%;--i:{{ $i }}" aria-label="{{ $mates->count() }} projects around {{ $h['on']->format('j M') }}: {{ $mates->pluck('name')->join(', ', ' and ') }}. Each reaches a milestone and is in the list below."><span class="hl" aria-hidden="true">{{ $mates->count() }} projects <small>around {{ $h['on']->format('j M') }}</small></span></a>
                         @else
                             <span class="{{ $cls }}" data-id="{{ $h['id'] }}" style="left:{{ $at }}%;--i:{{ $i }};pointer-events:none" aria-hidden="true"></span>
                         @endif
