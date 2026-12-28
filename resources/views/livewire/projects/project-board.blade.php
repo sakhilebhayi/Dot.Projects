@@ -5,9 +5,14 @@
     @if ($processStep)
         <div class="pg-notice" role="note">
             <span>This project is a step of a business process in InfoDot{{ $processStep->context ? ': '.$processStep->context : '' }}. Closing it once the work is done ticks that step.</span>
-            @if ($processStepLink)
-                <a href="{{ $processStepLink }}" class="pg-btn pg-btn--ghost pg-btn--sm" rel="noopener">See the step in InfoDot</a>
-            @endif
+            <span style="display:flex;flex-wrap:wrap;gap:4px 8px">
+                @if ($help = $processStep->stepHelpUrl())
+                    <a href="{{ $help }}" class="pg-btn pg-btn--ghost pg-btn--sm" target="_blank" rel="noopener">Help with this step</a>
+                @endif
+                @if ($processStepLink)
+                    <a href="{{ $processStepLink }}" class="pg-btn pg-btn--ghost pg-btn--sm" rel="noopener">See the step in InfoDot</a>
+                @endif
+            </span>
         </div>
     @endif
     @if ($project->status === 'pending_closure_approval')
