@@ -12,8 +12,8 @@ use App\Models\ProjectRisk;
 use App\Models\User;
 use App\Notifications\GovernanceNotification;
 use App\Support\ProjectNumbers;
+use App\Support\TakeTurns;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -28,18 +28,18 @@ final class StatusReports
     /** The draft in progress, or a new one covering the days since the last report. */
     public function start(Project $project, User $by): ProjectReport
     {
-        $draft = $project->reports()->where('status', 'draft')->first();
-        if ($draft !== null) {
-            return $draft;
-        }
-        $last = $project->reports()->where('status', 'published')->orderByDesc('period_to')->first();
-        $to = Carbon::today();
-        $from = $last ? $last->period_to->copy()->addDay() : $to->copy()->subDays(6);
-        if ($from->gt($to)) {
-            $from = $to->copy();
-        }
+        return TakeTurns::on($project, function () use ($project, $by) {
+            $draft = $project->reports()->where('status', 'draft')->first();
+            if ($draft !== null) {
+                return $draft;
+            }
+            $last = $project->reports()->where('status', 'published')->orderByDesc('period_to')->first();
+            $to = Carbon::today();
+            $from = $last ? $last->period_to->copy()->addDay() : $to->copy()->subDays(6);
+            if ($from->gt($to)) {
+                $from = $to->copy();
+            }
 
-        return DB::transaction(function () use ($project, $by, $from, $to) {
             $r = new ProjectReport(['period_from' => $from, 'period_to' => $to]);
             $r->forceFill(['project_id' => $project->id, 'number' => ProjectNumbers::next(ProjectReport::class, (int) $project->id), 'status' => 'draft', 'created_by' => $by->id])->save();
             Activity::record('report.started', $r, [], $project);

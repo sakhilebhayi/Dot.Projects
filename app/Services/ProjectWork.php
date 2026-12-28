@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Notifications\GovernanceNotification;
 use App\Notifications\TaskAssignedNotification;
 use App\Support\ProjectNumbers;
+use App\Support\TakeTurns;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
@@ -61,7 +62,7 @@ final class ProjectWork
             $this->assertCanStart($task, $data['status']);
         }
 
-        return DB::transaction(function () use ($task, $data, $by, $project) {
+        return TakeTurns::on($project, function () use ($task, $data, $by, $project) {
             $before = $task->only(['status', 'status_id', 'priority', 'assignee_id', 'milestone_id', 'start_date', 'due_date', 'estimate_minutes']);
             $oldMilestone = $task->milestone_id;
             $task->fill($data);
@@ -97,12 +98,12 @@ final class ProjectWork
             }
 
             return $task;
-        });
+        }, $task);
     }
 
     public function deleteTask(ProjectTask $task): void
     {
-        DB::transaction(function () use ($task) {
+        TakeTurns::on($task->project, function () use ($task) {
             $project = $task->project;
             $milestone = $task->milestone_id;
             Activity::record('task.deleted', $task, [], $project);
@@ -111,7 +112,7 @@ final class ProjectWork
             if ($milestone && ($m = Milestone::query()->find($milestone)) !== null && $m->syncStatusFromTasks() && $m->status === 'completed') {
                 $project->refresh()->closeIfAllMilestonesCompleted();
             }
-        });
+        }, $task);
     }
 
     public function addChecklistItem(ProjectTask $task, string $body): ChecklistItem
@@ -151,13 +152,13 @@ final class ProjectWork
 
     public function moveMilestone(Milestone $milestone, string $direction): void
     {
-        $siblings = Milestone::query()->where('project_id', $milestone->project_id)->orderBy('sort_order')->orderBy('id')->get()->values();
-        $i = $siblings->search(fn (Milestone $m) => $m->id === $milestone->id);
-        $j = $direction === 'up' ? $i - 1 : $i + 1;
-        if ($i === false || ! isset($siblings[$j])) {
-            return;
-        }
-        DB::transaction(function () use ($siblings, $i, $j) {
+        TakeTurns::on($milestone->project, function () use ($milestone, $direction) {
+            $siblings = Milestone::query()->where('project_id', $milestone->project_id)->orderBy('sort_order')->orderBy('id')->get()->values();
+            $i = $siblings->search(fn (Milestone $m) => $m->id === $milestone->id);
+            $j = $direction === 'up' ? $i - 1 : $i + 1;
+            if ($i === false || ! isset($siblings[$j])) {
+                return;
+            }
             $order = $siblings->all();
             [$order[$i], $order[$j]] = [$order[$j], $order[$i]];
             foreach ($order as $position => $m) {
@@ -169,14 +170,14 @@ final class ProjectWork
     /** Deleting a milestone keeps its tasks; they simply have no milestone afterwards. */
     public function deleteMilestone(Milestone $milestone): void
     {
-        DB::transaction(function () use ($milestone) {
+        TakeTurns::on($milestone->project, function () use ($milestone) {
             Activity::record('milestone.deleted', $milestone, [], $milestone->project);
             ProjectTask::query()->where('milestone_id', $milestone->id)->update(['milestone_id' => null]);
             $project = $milestone->project;
             $milestone->delete();
             // Removing the last incomplete milestone leaves every remaining one complete: propose closing.
             $project->refresh()->closeIfAllMilestonesCompleted();
-        });
+        }, $milestone);
     }
 
     /** @param array<string, mixed> $data validated project fields */
@@ -209,7 +210,7 @@ final class ProjectWork
     /** A new task at the end of the backlog, from the board or the command palette. */
     public function addTask(Project $project, string $title, ?int $milestoneId = null, ?string $due = null): ProjectTask
     {
-        return DB::transaction(function () use ($project, $title, $milestoneId, $due) {
+        return TakeTurns::on($project, function () use ($project, $title, $milestoneId, $due) {
             $task = ProjectTask::create(app(ProjectStatuses::class)->initial($project) + [
                 'project_id' => $project->id,
                 'milestone_id' => $milestoneId,
@@ -233,7 +234,7 @@ final class ProjectWork
      */
     public function duplicate(Project $source, User $by, string $name): Project
     {
-        return ProjectFacts::suspended(fn () => DB::transaction(function () use ($source, $by, $name) {
+        return ProjectFacts::suspended(fn () => TakeTurns::again(function () use ($source, $by, $name) {
             $copy = Project::create([
                 'team_id' => $source->team_id, 'owner_id' => $by->id, 'name' => $name,
                 'description' => $source->description, 'status' => 'planning',
@@ -323,14 +324,15 @@ final class ProjectWork
         if ($predecessor->id === $successor->id) {
             throw ValidationException::withMessages(['dependency' => 'A task cannot wait for itself.']);
         }
-        if ($successor->predecessors()->whereKey($predecessor->id)->exists()) {
-            throw ValidationException::withMessages(['dependency' => 'It already waits for that task.']);
-        }
-        if ($this->reaches((int) $here->team_id, $successor->id, $predecessor->id)) {
-            throw ValidationException::withMessages(['dependency' => '“'.$predecessor->nameFor($by, (int) $here->id).'” already waits, directly or through other tasks, for this one. That would be a loop.']);
-        }
+        // One at a time in the business: two dependencies added at once could each be fine alone and a loop together.
+        TakeTurns::on($here->team, function () use ($successor, $predecessor, $by, $here, $there) {
+            if ($successor->predecessors()->whereKey($predecessor->id)->exists()) {
+                throw ValidationException::withMessages(['dependency' => 'It already waits for that task.']);
+            }
+            if ($this->reaches((int) $here->team_id, $successor->id, $predecessor->id)) {
+                throw ValidationException::withMessages(['dependency' => '“'.$predecessor->nameFor($by, (int) $here->id).'” already waits, directly or through other tasks, for this one. That would be a loop.']);
+            }
 
-        DB::transaction(function () use ($successor, $predecessor, $by, $here, $there) {
             $successor->predecessors()->attach($predecessor->id, ['type' => 'finish_to_start', 'created_by' => $by->id]);
             ProjectFacts::bump((int) $here->id, (int) $there->id);
             Activity::record('dependency.added', $successor, ['predecessor_id' => $predecessor->id], $here);
@@ -405,7 +407,7 @@ final class ProjectWork
             throw ValidationException::withMessages(['subtask' => 'A subtask cannot have its own subtasks. Add it to “'.$parent->parent?->title.'” instead.']);
         }
 
-        return DB::transaction(function () use ($parent, $title) {
+        return TakeTurns::on($parent->project, function () use ($parent, $title) {
             $sub = ProjectTask::create(app(ProjectStatuses::class)->initial($parent->project) + [
                 'project_id' => $parent->project_id, 'milestone_id' => $parent->milestone_id, 'parent_id' => $parent->id,
                 'title' => trim($title), 'priority' => 'medium',
@@ -425,10 +427,12 @@ final class ProjectWork
         if ($name === '' || mb_strlen($name) > 40) {
             throw ValidationException::withMessages(['label' => 'A label is 1 to 40 characters.']);
         }
-        $label = ProjectLabel::query()->where('project_id', $task->project_id)->whereRaw('lower(name) = ?', [mb_strtolower($name)])->first()
-            ?? ProjectLabel::create(['project_id' => $task->project_id, 'name' => $name]);
-        $task->labels()->syncWithoutDetaching([$label->id]);
-        Activity::record('label.added', $task, ['label_id' => $label->id], $task->project);
+        TakeTurns::on($task->project, function () use ($task, $name) {
+            $label = ProjectLabel::query()->where('project_id', $task->project_id)->whereRaw('lower(name) = ?', [mb_strtolower($name)])->first()
+                ?? ProjectLabel::create(['project_id' => $task->project_id, 'name' => $name]);
+            $task->labels()->syncWithoutDetaching([$label->id]);
+            Activity::record('label.added', $task, ['label_id' => $label->id], $task->project);
+        });
     }
 
     public function removeLabel(ProjectTask $task, int $labelId): void
@@ -469,7 +473,7 @@ final class ProjectWork
     /** Takes the next numbered baseline: every task's start and due date, milestone and project due dates. */
     public function setBaseline(Project $project, User $by, ?string $note): Baseline
     {
-        return DB::transaction(function () use ($project, $by, $note) {
+        return TakeTurns::on($project, function () use ($project, $by, $note) {
             $baseline = Baseline::create([
                 'project_id' => $project->id,
                 'number' => ProjectNumbers::next(Baseline::class, (int) $project->id),

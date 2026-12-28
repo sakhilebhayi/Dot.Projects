@@ -9,8 +9,8 @@ use App\Models\ProjectMeeting;
 use App\Models\User;
 use App\Notifications\GovernanceNotification;
 use App\Support\ProjectNumbers;
+use App\Support\TakeTurns;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -27,7 +27,7 @@ final class Meetings
     {
         $v = $this->validate($data, true);
 
-        return DB::transaction(function () use ($project, $by, $v) {
+        return TakeTurns::on($project, function () use ($project, $by, $v) {
             $m = new ProjectMeeting($v);
             $m->forceFill(['project_id' => $project->id, 'number' => ProjectNumbers::next(ProjectMeeting::class, (int) $project->id), 'created_by' => $by->id])->save();
             $m->attendees()->sync([$by->id]);
@@ -87,7 +87,7 @@ final class Meetings
     {
         $v = $this->validateAction($project, $data, true);
 
-        $action = DB::transaction(function () use ($project, $by, $v, $meeting) {
+        $action = TakeTurns::on($project, function () use ($project, $by, $v, $meeting) {
             $a = new ProjectAction($v);
             $a->forceFill(['project_id' => $project->id, 'number' => ProjectNumbers::next(ProjectAction::class, (int) $project->id), 'status' => 'open', 'meeting_id' => $meeting?->id, 'created_by' => $by->id])->save();
             Activity::record('action.added', $a, ['meeting_id' => $meeting?->id], $project);

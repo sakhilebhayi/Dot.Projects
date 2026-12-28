@@ -17,6 +17,7 @@ use App\Models\Team;
 use App\Models\User;
 use App\Notifications\GovernanceNotification;
 use App\Notifications\TaskAssignedNotification;
+use App\Support\TakeTurns;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
@@ -392,7 +393,7 @@ final class Automations
         }
         $run = $request->run;
         // Conditional on "pending": of two overlapping answers only the one whose update lands carries the run on (EA-8, M7).
-        $answered = DB::transaction(function () use ($request, $by, $approve, $reason, $run) {
+        $answered = TakeTurns::again(function () use ($request, $by, $approve, $reason, $run) {
             $changed = AutomationApproval::query()->where('run_id', $request->run_id)->where('step', $request->step)->where('status', 'pending')
                 ->update(['status' => $approve ? 'approved' : 'rejected', 'decided_by' => $by->id, 'decided_at' => Carbon::now(), 'reason' => $reason !== '' ? $reason : null]);
             if ($changed === 0) {

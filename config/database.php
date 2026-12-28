@@ -55,12 +55,18 @@ return [
             'unix_socket' => env('DB_SOCKET', ''),
             'charset' => env('DB_CHARSET', 'utf8mb4'),
             'collation' => env('DB_COLLATION', 'utf8mb4_unicode_ci'),
+            // The application keeps every time in UTC, whatever clock the server keeps.
+            'timezone' => '+00:00',
+            // Each read sees what is saved by then, as on PostgreSQL, also after waiting for a turn (App\Support\TakeTurns).
+            'isolation_level' => 'READ COMMITTED',
             'prefix' => '',
             'prefix_indexes' => true,
             'strict' => true,
-            'engine' => null,
+            'engine' => 'InnoDB',
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
+                // An update answers how many rows it found, as on PostgreSQL, not how many it made different.
+                Mysql::ATTR_FOUND_ROWS => true,
             ]) : [],
         ],
 
@@ -75,12 +81,18 @@ return [
             'unix_socket' => env('DB_SOCKET', ''),
             'charset' => env('DB_CHARSET', 'utf8mb4'),
             'collation' => env('DB_COLLATION', 'utf8mb4_unicode_ci'),
+            // The application keeps every time in UTC, whatever clock the server keeps.
+            'timezone' => '+00:00',
+            // Each read sees what is saved by then, as on PostgreSQL, also after waiting for a turn (App\Support\TakeTurns).
+            'isolation_level' => 'READ COMMITTED',
             'prefix' => '',
             'prefix_indexes' => true,
             'strict' => true,
-            'engine' => null,
+            'engine' => 'InnoDB',
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
+                // An update answers how many rows it found, as on PostgreSQL, not how many it made different.
+                Mysql::ATTR_FOUND_ROWS => true,
             ]) : [],
         ],
 
@@ -100,8 +112,22 @@ return [
         ],
 
         // A scratch copy restored from a backup, for the restore drill (projects:verify-restore --connection=restore).
-        // Same server and credentials as pgsql unless DB_RESTORE_* says otherwise; never the live database.
-        'restore' => [
+        // Same kind of database, server and credentials as the live one unless DB_RESTORE_* says otherwise; never the live database.
+        'restore' => in_array(env('DB_CONNECTION'), ['mysql', 'mariadb'], true) ? [
+            'driver' => 'mysql',
+            'host' => env('DB_RESTORE_HOST', env('DB_HOST', '127.0.0.1')),
+            'port' => env('DB_RESTORE_PORT', env('DB_PORT', '3306')),
+            'database' => env('DB_RESTORE_DATABASE', 'projects_restore'),
+            'username' => env('DB_RESTORE_USERNAME', env('DB_USERNAME', 'root')),
+            'password' => env('DB_RESTORE_PASSWORD', env('DB_PASSWORD', '')),
+            'unix_socket' => env('DB_SOCKET', ''),
+            'charset' => 'utf8mb4',
+            'collation' => 'utf8mb4_unicode_ci',
+            'timezone' => '+00:00',
+            'prefix' => '',
+            'prefix_indexes' => true,
+            'strict' => true,
+        ] : [
             'driver' => 'pgsql',
             'host' => env('DB_RESTORE_HOST', env('DB_HOST', '127.0.0.1')),
             'port' => env('DB_RESTORE_PORT', env('DB_PORT', '5432')),

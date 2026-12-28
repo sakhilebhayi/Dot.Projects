@@ -11,8 +11,8 @@ use App\Notifications\TaskAssignedNotification;
 use App\Services\Activity;
 use App\Services\ProjectStatuses;
 use App\Services\ProjectWork;
+use App\Support\TakeTurns;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Livewire\Attributes\Computed;
@@ -107,7 +107,7 @@ class ProjectBoard extends Component
         app(ProjectWork::class)->assertCanStart($task, $to['category']);
 
         // One transaction for the move, its log line, the milestone and a closure proposal (EA-4, F-03).
-        DB::transaction(function () use ($task, $to) {
+        TakeTurns::on($this->project, function () use ($task, $to) {
             $from = ['status' => $task->status, 'status_id' => $task->status_id];
             $task->update(['status' => $to['category'], 'status_id' => $to['id'], 'completed_at' => $to['category'] === 'done' ? ($from['status'] !== $to['category'] ? now() : $task->completed_at) : null]);
             if ($from['status'] !== $to['category'] || $from['status_id'] !== $to['id']) {
@@ -118,7 +118,7 @@ class ProjectBoard extends Component
             if ($milestone && $milestone->syncStatusFromTasks() && $milestone->status === 'completed') {
                 $this->project->refresh()->closeIfAllMilestonesCompleted();
             }
-        });
+        }, $task);
 
         unset($this->tasksByStatus);
         $this->announcement = 'Moved '.$task->title.' to '.($this->columns->firstWhere('key', $newStatus)['name'] ?? $newStatus);

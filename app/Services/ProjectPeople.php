@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Project;
 use App\Models\User;
+use App\Support\TakeTurns;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -25,14 +26,16 @@ final class ProjectPeople
         if ($user->id === $project->owner_id) {
             throw ValidationException::withMessages(['member' => $user->name.' owns the project and is always on it.']);
         }
-        if ($project->roleOf($user) !== null) {
-            throw ValidationException::withMessages(['member' => $user->name.' is already on the project.']);
-        }
-        if ($role !== 'viewer' && ! $user->hasTeamPermission($project->team, 'update')) {
-            throw ValidationException::withMessages(['member' => $user->name.' can only read in this business, so add them as a viewer.']);
-        }
-        DB::table('project_members')->insert(['project_id' => $project->id, 'user_id' => $user->id, 'role' => $role, 'added_by' => $by->id, 'created_at' => Carbon::now(), 'updated_at' => Carbon::now()]);
-        Activity::record('member.added', $project, ['user_id' => $user->id, 'role' => $role]);
+        TakeTurns::on($project, function () use ($project, $by, $user, $role) {
+            if ($project->roleOf($user) !== null) {
+                throw ValidationException::withMessages(['member' => $user->name.' is already on the project.']);
+            }
+            if ($role !== 'viewer' && ! $user->hasTeamPermission($project->team, 'update')) {
+                throw ValidationException::withMessages(['member' => $user->name.' can only read in this business, so add them as a viewer.']);
+            }
+            DB::table('project_members')->insert(['project_id' => $project->id, 'user_id' => $user->id, 'role' => $role, 'added_by' => $by->id, 'created_at' => Carbon::now(), 'updated_at' => Carbon::now()]);
+            Activity::record('member.added', $project, ['user_id' => $user->id, 'role' => $role]);
+        });
     }
 
     public function setRole(Project $project, int $userId, string $role): void

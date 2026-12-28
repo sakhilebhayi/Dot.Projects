@@ -14,6 +14,7 @@ use App\Services\Activity;
 use App\Services\ProjectTemplates;
 use App\Services\ProjectWork;
 use App\Support\StarterTemplates;
+use App\Support\TakeTurns;
 use Dot\Connect\Contracts\WorkReceiver;
 use Dot\Connect\Exceptions\ConnectUnavailable;
 use Dot\Connect\Hub\PersonContext;
@@ -23,7 +24,6 @@ use Dot\Connect\Work\WorkReceipt;
 use Dot\Connect\Work\WorkRefused;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
@@ -98,7 +98,7 @@ class ProjectsWorkReceiver implements WorkReceiver
         }
 
         try {
-            $work = Project::withoutTeamScope(fn () => DB::transaction(function () use ($order, $team, $owner, $kind) {
+            $work = Project::withoutTeamScope(fn () => TakeTurns::again(function () use ($order, $team, $owner, $kind) {
                 $project = $kind === self::BLANK ? $this->fromStep($order, $team, $owner) : $this->templates->create($team, $owner, 'starter:'.$kind, [
                     'name' => Str::limit($order->title, 255, ''),
                     'start' => Carbon::today(),

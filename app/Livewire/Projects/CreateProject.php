@@ -12,9 +12,9 @@ use App\Services\ProjectTemplates;
 use App\Services\TemplateChoices;
 use App\Services\TemplateUses;
 use App\Support\Methodologies;
+use App\Support\TakeTurns;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -189,7 +189,7 @@ class CreateProject extends Component
             return;
         }
 
-        DB::transaction(function () use ($plan, $project) {
+        TakeTurns::again(function () use ($plan, $project) {
             foreach ($plan['milestones'] ?? [] as $i => $ms) {
                 $milestone = Milestone::create([
                     'project_id' => $project->id,

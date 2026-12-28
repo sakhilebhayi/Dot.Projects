@@ -6,7 +6,7 @@ use App\Models\Dashboard;
 use App\Models\DashboardWidget;
 use App\Models\Team;
 use App\Models\User;
-use Illuminate\Support\Facades\DB;
+use App\Support\TakeTurns;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -45,7 +45,7 @@ final class Dashboards
             throw ValidationException::withMessages(['dashboard' => 'That dashboard is not shared with you.']);
         }
 
-        return DB::transaction(function () use ($d, $by) {
+        return TakeTurns::again(function () use ($d, $by) {
             $copy = $this->create($d->team, $by, mb_substr($d->name, 0, 73).' (copy)');
             foreach ($d->widgets as $w) {
                 try {
@@ -64,32 +64,35 @@ final class Dashboards
     public function addWidget(Dashboard $d, User $by, string $kind, array $raw, ?string $title): DashboardWidget
     {
         $this->assertManage($d, $by);
-        if ($d->widgets()->count() >= self::MAX_WIDGETS) {
-            throw ValidationException::withMessages(['widget' => 'A dashboard holds '.self::MAX_WIDGETS.' widgets. Remove one first, or make another dashboard.']);
-        }
-        $config = DashboardWidgets::clean($kind, $raw, $d->team, $by);
-        $title = trim((string) $title);
 
-        return $d->widgets()->create([
-            'kind' => $kind,
-            'title' => $title === '' ? null : mb_substr($title, 0, 80),
-            'config' => $config,
-            'position' => (int) $d->widgets()->max('position') + 1,
-            'wide' => in_array($kind, ['roadmap', 'report'], true),
-        ]);
+        return TakeTurns::on($d, function () use ($d, $by, $kind, $raw, $title) {
+            if ($d->widgets()->count() >= self::MAX_WIDGETS) {
+                throw ValidationException::withMessages(['widget' => 'A dashboard holds '.self::MAX_WIDGETS.' widgets. Remove one first, or make another dashboard.']);
+            }
+            $config = DashboardWidgets::clean($kind, $raw, $d->team, $by);
+            $title = trim((string) $title);
+
+            return $d->widgets()->create([
+                'kind' => $kind,
+                'title' => $title === '' ? null : mb_substr($title, 0, 80),
+                'config' => $config,
+                'position' => (int) $d->widgets()->max('position') + 1,
+                'wide' => in_array($kind, ['roadmap', 'report'], true),
+            ]);
+        });
     }
 
     /** Swaps the widget with its neighbour before (-1) or after (+1). */
     public function move(DashboardWidget $w, User $by, int $step): void
     {
         $this->assertManage($w->dashboard, $by);
-        $list = $w->dashboard->widgets()->get()->values();
-        $i = $list->search(fn ($x) => $x->id === $w->id);
-        $j = $i === false ? false : $i + ($step < 0 ? -1 : 1);
-        if ($i === false || $j < 0 || $j >= $list->count()) {
-            return;
-        }
-        DB::transaction(function () use ($list, $i, $j) {
+        TakeTurns::on($w->dashboard, function () use ($w, $step) {
+            $list = $w->dashboard->widgets()->get()->values();
+            $i = $list->search(fn ($x) => $x->id === $w->id);
+            $j = $i === false ? false : $i + ($step < 0 ? -1 : 1);
+            if ($i === false || $j < 0 || $j >= $list->count()) {
+                return;
+            }
             foreach ($list as $n => $x) {
                 $x->update(['position' => $n === $i ? $j : ($n === $j ? $i : $n)]);
             }

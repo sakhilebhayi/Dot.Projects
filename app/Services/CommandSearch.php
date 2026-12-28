@@ -24,8 +24,8 @@ final class CommandSearch
     public function search(User $me, string $q): array
     {
         $q = trim(mb_substr($q, 0, 80));
-        $like = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], mb_strtolower($q)).'%';
-        $match = fn ($query, string $column) => $q === '' ? $query : $query->whereRaw('lower('.$column.") like ? escape '\\'", [$like]);
+        $like = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], mb_strtolower($q)).'%';
+        $match = fn ($query, string $column) => $q === '' ? $query : $query->whereRaw('lower('.$column.") like ? escape '!'", [$like]);
         /** @var Team|null $team */
         $team = $me->currentTeam;
         if ($team === null) {

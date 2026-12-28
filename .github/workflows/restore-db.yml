@@ -1,6 +1,7 @@
 name: Restore Database
 
-# EA-8 (O-4): the one-command restore for a dump written by `projects:backup-database` (storage/backups/projects-*.dump),
+# EA-8 (O-4): the one-command restore for a dump written by `projects:backup-database` (storage/backups/projects-*.dump on
+# PostgreSQL, projects-*.sql.gz on MariaDB),
 # so the first restore is not improvised during an incident. Manual only; nothing runs it on a schedule or a push.
 #   gh workflow run restore-db.yml -f dump=projects-2026-12-01-101500-deploy.dump -f target=scratch -f confirm=restore
 #
@@ -46,7 +47,7 @@ jobs:
           TARGET: ${{ github.event.inputs.target }}
           CONFIRM: ${{ github.event.inputs.confirm }}
         run: |
-          [[ "$DUMP" =~ ^projects-[A-Za-z0-9-]+\.dump$ ]] || { echo "::error::dump must be a file name like projects-2026-12-01.dump (no path)."; exit 1; }
+          [[ "$DUMP" =~ ^projects-[A-Za-z0-9-]+\.(dump|sql\.gz)$ ]] || { echo "::error::dump must be a file name like projects-2026-12-01.dump or projects-2026-12-01.sql.gz (no path)."; exit 1; }
           case "$TARGET:$CONFIRM" in
             scratch:restore|live:restore-live) ;;
             *) echo '::error::target must be scratch with confirm=restore, or live with confirm=restore-live.'; exit 1 ;;
@@ -85,10 +86,41 @@ jobs:
           PHP=php
           FILE="storage/backups/$DUMP"
           [ -f "$FILE" ] || { echo "::error::$FILE does not exist. Available:"; ls -1t storage/backups | head -20; exit 1; }
+          envv() { { grep -E "^$1=" .env || true; } | tail -1 | cut -d= -f2- | sed -e 's/^"//' -e 's/"$//' -e "s/^'//" -e "s/'$//"; }
+          HOST="$(envv DB_HOST)"; PORT="$(envv DB_PORT)"; USER_="$(envv DB_USERNAME)"; LIVE_="$(envv DB_CONNECTION)"
+          # A copy goes back only into the kind of database it came from.
+          case "${LIVE_:-pgsql}:$DUMP" in
+            pgsql:*.dump|mysql:*.sql.gz|mariadb:*.sql.gz) ;;
+            *) echo "::error::$DUMP was not made from the kind of database this site uses now (${LIVE_:-pgsql})."; exit 1 ;;
+          esac
+          if [ "${LIVE_:-pgsql}" != "pgsql" ]; then
+            gunzip -c "$FILE" | tail -1 | grep -q '^-- Dump completed' || { echo "::error::$DUMP is not whole; it is not restorable."; exit 1; }
+            OPTIONS="$(mktemp)"; trap 'rm -f "$OPTIONS"' EXIT   # mktemp makes a file only this user can read
+            PASS_="$(envv DB_PASSWORD | sed -e 's/[\\"]/\\&/g')"
+            printf '[client]\nhost="%s"\nport="%s"\nuser="%s"\npassword="%s"\n' "${HOST:-127.0.0.1}" "${PORT:-3306}" "$USER_" "$PASS_" > "$OPTIONS"
+            put_back() { gunzip -c "$FILE" | mariadb --defaults-extra-file="$OPTIONS" --default-character-set=utf8mb4 "$1"; }
+            if [ "$TARGET" = "live" ]; then
+              trap 'echo "::error::The live restore failed AFTER maintenance mode started. The site was left DOWN on purpose. The copy taken just before is the newest projects-*-pre-restore.sql.gz in storage/backups."' ERR
+              $PHP artisan projects:backup-database --label=pre-restore --keep=30
+              $PHP artisan down --retry=30 || true
+              put_back "$(envv DB_DATABASE)"
+              $PHP artisan projects:verify-restore --connection="$LIVE_"
+              $PHP artisan up
+              trap - ERR
+              echo "== Live database restored from $DUMP and verified; the site is back up."
+            else
+              NAME="$(envv DB_RESTORE_DATABASE)"; NAME="${NAME:-projects_restore}"
+              [ "$NAME" != "$(envv DB_DATABASE)" ] || { echo "::error::the scratch database is the live one; refusing."; exit 1; }
+              echo "== Restoring $DUMP into the scratch database $NAME (live untouched)"
+              put_back "$NAME"
+              $PHP artisan projects:verify-restore --connection=restore --against="$LIVE_"
+              echo "== Scratch restore verified."
+            fi
+            exit 0
+          fi
           command -v pg_restore > /dev/null || { echo "::error::pg_restore is not installed on the host."; exit 1; }
           pg_restore --list "$FILE" > /dev/null || { echo "::error::$DUMP cannot be read by pg_restore --list; it is not restorable."; exit 1; }
-          envv() { grep -E "^$1=" .env | tail -1 | cut -d= -f2- | sed -e 's/^"//' -e 's/"$//' -e "s/^'//" -e "s/'$//"; }
-          HOST="$(envv DB_HOST)"; PORT="$(envv DB_PORT)"; USER_="$(envv DB_USERNAME)"; export PGPASSWORD="$(envv DB_PASSWORD)"
+          export PGPASSWORD="$(envv DB_PASSWORD)"
           if [ "$TARGET" = "live" ]; then
             NAME="$(envv DB_DATABASE)"
             trap 'echo "::error::The live restore failed AFTER maintenance mode started. The site was left DOWN on purpose. The copy taken just before is the newest projects-*-pre-restore.dump in storage/backups."' ERR

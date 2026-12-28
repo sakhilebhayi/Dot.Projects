@@ -6,7 +6,7 @@ use App\Models\Portfolio;
 use App\Models\Project;
 use App\Models\Team;
 use App\Models\User;
-use Illuminate\Support\Facades\DB;
+use App\Support\TakeTurns;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -45,7 +45,7 @@ final class Portfolios
         if ($wanted->diff($visible)->isNotEmpty()) {
             throw ValidationException::withMessages(['projects' => 'Choose projects of this business that you can see.']);
         }
-        DB::transaction(function () use ($portfolio, $visible, $wanted) {
+        TakeTurns::on($portfolio, function () use ($portfolio, $visible, $wanted) {
             $portfolio->projects()->detach($visible->diff($wanted)->all());
             $portfolio->projects()->syncWithoutDetaching($wanted->all());
         });
