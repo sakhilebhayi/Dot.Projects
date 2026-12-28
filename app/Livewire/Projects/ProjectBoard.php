@@ -236,7 +236,7 @@ class ProjectBoard extends Component
 
     public function render(): View
     {
-        $processStep = ProjectsInfoDotWork::where('project_id', $this->project->id)->latest('id')->first(['context', 'link']);
+        $processStep = ProjectsInfoDotWork::where('project_id', $this->project->id)->latest('id')->first(['source', 'context', 'link']);
         $link = (string) $processStep?->link;
 
         return view('livewire.projects.project-board', [
