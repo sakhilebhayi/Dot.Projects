@@ -47,6 +47,9 @@ function normal(mixed $value, string $type): ?string
     if (preg_match('/^(datetime|timestamp)/', $type)) {
         return (new DateTimeImmutable((string) $value, new DateTimeZone('UTC')))->format('Y-m-d H:i:s');
     }
+    if (str_starts_with($type, 'char')) {
+        return rtrim((string) $value, ' '); // PostgreSQL fills a column of fixed length with spaces, MariaDB leaves them out
+    }
 
     return is_bool($value) ? (string) (int) $value : (string) $value;
 }

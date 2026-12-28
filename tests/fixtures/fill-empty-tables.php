@@ -6,6 +6,7 @@
  */
 
 use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -40,6 +41,7 @@ for ($round = 0; $empty !== [] && $round < 20; $round++) {
                     continue; // PostgreSQL gives the number, so its counter moves with it
                 }
                 $row[$name] = match (true) {
+                    "{$table}.{$name}" === 'integration_deliveries.payload' => Crypt::encryptString($text($n)), // the restore check reads it
                     in_array($name, $own, true) => null,
                     isset($parents[$name]) => $parents[$name][($n - 1) % count($parents[$name])],
                     $n === 3 && $c['nullable'] => null,
