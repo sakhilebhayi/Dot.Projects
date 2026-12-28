@@ -28,9 +28,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: shivammathur/setup-php@93fbc5ee89644d72bb61ccd84ad91936680f8dc8 # v2.35.0, pinned: third-party
+      - uses: shivammathur/setup-php@34a5396826718e0013f08e3e639d1c315d5f6b23 # v2.35.0, pinned: third-party
         with:
           php-version: '8.4'
           tools: composer:v2
@@ -56,9 +56,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
           cache: npm
@@ -99,15 +99,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: shivammathur/setup-php@93fbc5ee89644d72bb61ccd84ad91936680f8dc8 # v2.35.0, pinned: third-party
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@34a5396826718e0013f08e3e639d1c315d5f6b23 # v2.35.0, pinned: third-party
         with:
           php-version: '8.4'
           tools: composer:v2
           coverage: none
       - name: Composer audit
         run: composer audit --no-interaction --locked
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
       - name: npm audit (high and critical block)
@@ -118,8 +118,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: shivammathur/setup-php@93fbc5ee89644d72bb61ccd84ad91936680f8dc8 # v2.35.0, pinned: third-party
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@34a5396826718e0013f08e3e639d1c315d5f6b23 # v2.35.0, pinned: third-party
         with:
           php-version: '8.4'
           tools: composer:v2
@@ -143,8 +143,8 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: shivammathur/setup-php@93fbc5ee89644d72bb61ccd84ad91936680f8dc8 # v2.35.0, pinned: third-party
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@34a5396826718e0013f08e3e639d1c315d5f6b23 # v2.35.0, pinned: third-party
         with:
           php-version: '8.4'
           tools: composer:v2
@@ -164,16 +164,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: shivammathur/setup-php@93fbc5ee89644d72bb61ccd84ad91936680f8dc8 # v2.35.0, pinned: third-party
+      - uses: shivammathur/setup-php@34a5396826718e0013f08e3e639d1c315d5f6b23 # v2.35.0, pinned: third-party
         with:
           php-version: '8.4'
           tools: composer:v2
           coverage: none
           extensions: mbstring, intl, sqlite3, pdo_sqlite, bcmath, gd, zip, xml, fileinfo
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
           cache: npm
