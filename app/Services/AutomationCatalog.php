@@ -251,7 +251,7 @@ final class AutomationCatalog
             'escalate' => ['type' => 'escalate'],
             'create_tasks' => (function () use ($a, $fail) {
                 $titles = array_values(array_filter(array_map(fn ($t) => trim((string) $t), preg_split('/\R/', (string) ($a['titles'] ?? '')) ?: [])));
-                $due = ($a['due_days'] ?? '') === '' || $a['due_days'] === null ? null : (int) $a['due_days'];
+                $due = ($a['due_days'] ?? '') === '' ? null : (int) $a['due_days'];
                 $assign = (string) ($a['assign'] ?? 'none');
                 $priority = (string) ($a['priority'] ?? 'medium');
                 if ($titles === [] || count($titles) > 10 || collect($titles)->contains(fn ($t) => mb_strlen($t) > 255)) {

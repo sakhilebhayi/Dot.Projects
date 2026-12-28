@@ -88,7 +88,7 @@
                                     </form>
                                 @else
                                     @php $now = App\Services\LabourCost::rateOn($rates, $r['user']->id, today()); @endphp
-                                    <span class="pg-sub">{{ $now === null ? 'No rate' : App\Support\Money::rand($now).' an hour' }} <button type="button" class="pg-linkbtn" wire:click="editRate({{ $r['user']->id }})" aria-label="Set the hourly rate of {{ $r['user']->name }}">{{ $now === null ? 'Set' : 'Change' }}</button></span>
+                                    <span class="pg-sub">{{ $now === null ? 'No rate' : App\Support\Money::rand($now).' an hour' }} <button type="button" class="pg-linkbtn" wire:click="editRate({{ $r['user']->id }})" aria-label="{{ $now === null ? 'Set' : 'Change' }} the hourly rate of {{ $r['user']->name }}">{{ $now === null ? 'Set' : 'Change' }}</button></span>
                                 @endif
                             @endif
                         </td>

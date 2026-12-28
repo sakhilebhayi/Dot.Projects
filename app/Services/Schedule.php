@@ -113,7 +113,7 @@ final class Schedule
             $latestFinish[$id] = $lf;
             $open = $t->status !== 'done';
             $float = $open ? (int) $finish->diffInDays($lf, false) : null;
-            $this->rows[$id] = ['start' => $start, 'finish' => $finish, 'float' => $float, 'critical' => $open && $float !== null && $float <= 0, 'conflicts' => []];
+            $this->rows[$id] = ['start' => $start, 'finish' => $finish, 'float' => $float, 'critical' => $open && $float <= 0, 'conflicts' => []];
         }
 
         $viewer = Auth::user();
