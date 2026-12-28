@@ -94,7 +94,7 @@ final class ProjectSummary
             ->first();
     }
 
-    /** @return Collection<int, array{name: string, initials: string, open: int<0, max>, overdue: int<0, max>}> people holding open work */
+    /** @return Collection<int, array{name: string, initials: string, open: int, overdue: int}> people holding open work */
     public function people(): Collection
     {
         $overdueIds = $this->overdue()->pluck('id');

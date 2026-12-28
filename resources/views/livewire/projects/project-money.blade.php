@@ -64,7 +64,7 @@
                             <td data-label="Budget" class="r">{{ $r($row['budget']) }}@if ($canEdit)<button type="button" class="pg-linkbtn pg-sub" wire:click="startRevise({{ $l->id }})" aria-label="Revise the budget of {{ $l->name }}">Revise</button>@endif</td>
                             <td data-label="Actual" class="r">{{ $r($row['actual']) }}@if ($row['fromTime'])<span class="pg-sub">incl. {{ $r($row['fromTime']) }} from time</span>@endif</td>
                             <td data-label="Committed" class="r">{{ $r($row['open']) }}</td>
-                            <td data-label="To complete" class="r">{{ $r($row['toComplete']) }}<span class="pg-sub">{{ $row['toCompleteSet'] ? 'Set' : 'What is left' }}@if ($canEdit) <button type="button" class="pg-linkbtn" wire:click="startForecast({{ $l->id }})" aria-label="Set the cost still to come on {{ $l->name }}">Change</button>@endif</span></td>
+                            <td data-label="To complete" class="r">{{ $r($row['toComplete']) }}<span class="pg-sub">{{ $row['toCompleteSet'] ? 'Set' : 'What is left' }}@if ($canEdit) <button type="button" class="pg-linkbtn" wire:click="startForecast({{ $l->id }})" aria-label="Change the cost still to come on {{ $l->name }}">Change</button>@endif</span></td>
                             <td data-label="Forecast" class="r">{{ $r($row['forecast']) }}</td>
                             <td data-label="Variance" class="r {{ $row['variance'] < 0 ? 'pg-neg' : '' }}">{{ $row['variance'] < 0 ? '−'.$r(-$row['variance']) : $r($row['variance']) }}</td>
                             <td data-label="Used" class="r">{{ $row['used'] !== null ? $row['used'].'%' : '–' }}</td>

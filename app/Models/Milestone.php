@@ -84,7 +84,7 @@ class Milestone extends Model
             MilestoneReached::dispatch($this);
         }
         // Work reopened under a pending closure: the proposal to close no longer holds.
-        if ($wasCompleted && $newStatus !== 'completed') {
+        if ($wasCompleted) {
             Project::withoutTeamScope(fn () => $this->project()->first())?->revertPendingClosure();
         }
 
