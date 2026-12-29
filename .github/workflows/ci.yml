@@ -158,6 +158,21 @@ jobs:
       # phpunit.pgsql.xml is phpunit.xml pointed at the service database (production runs PostgreSQL; EA-7, Q-02).
       - name: Tests (PostgreSQL)
         run: vendor/bin/phpunit -c phpunit.pgsql.xml --exclude-group timing  # wall-clock budgets run in the SQLite job
+      # The suite has one connection, so it cannot show what happens when six people act in the same moment.
+      - name: Six people at the same moment (PostgreSQL)
+        env:
+          APP_ENV: testing
+          DB_CONNECTION: pgsql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 5432
+          DB_DATABASE: projects_race
+          DB_USERNAME: postgres
+          PG: ${{ job.services.postgres.id }}
+        run: |
+          docker exec "$PG" createdb -U postgres projects_race
+          export DB_PASSWORD="$(docker exec "$PG" printenv POSTGRES_PASSWORD)"
+          php artisan migrate --force > /dev/null
+          php tests/fixtures/together-race.php
 
   a11y:
     name: Accessibility (axe, every page, desktop light and phone dark)

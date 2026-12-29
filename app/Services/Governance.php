@@ -8,8 +8,8 @@ use App\Models\ProjectRisk;
 use App\Models\User;
 use App\Notifications\GovernanceNotification;
 use App\Support\ProjectNumbers;
+use App\Support\TakeTurns;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -42,7 +42,7 @@ final class Governance
         $matrix = RiskMatrix::forProject($project);
         $v = $this->validateRisk($project, $matrix, $data + ['category' => 'other'], true);
 
-        $risk = DB::transaction(function () use ($project, $by, $v) {
+        $risk = TakeTurns::on($project, function () use ($project, $by, $v) {
             $risk = new ProjectRisk($v);
             $risk->forceFill(['project_id' => $project->id, 'number' => $this->next(ProjectRisk::class, $project), 'status' => 'open', 'created_by' => $by->id])->save();
             Activity::record('risk.added', $risk, ['probability' => $risk->probability, 'impact' => $risk->impact, 'category' => $risk->category], $project);
@@ -90,7 +90,11 @@ final class Governance
         }
         $band = $risk->band(RiskMatrix::forProject($risk->project));
 
-        $issue = DB::transaction(function () use ($risk, $by, $band) {
+        $issue = TakeTurns::on($risk->project, function () use ($risk, $by, $band) {
+            // Said twice at once: one issue, not two.
+            if (ProjectRisk::query()->whereKey($risk->id)->where('status', 'occurred')->exists()) {
+                throw ValidationException::withMessages(['status' => 'Only a live risk can be recorded as having happened.']);
+            }
             $issue = new ProjectIssue(['title' => $risk->title, 'description' => $risk->description, 'category' => $risk->category, 'severity' => $band, 'priority' => $band === 'critical' ? 'urgent' : ($band === 'low' ? 'medium' : $band), 'owner_id' => $risk->owner_id, 'status' => 'open', 'risk_id' => $risk->id]);
             $issue->forceFill(['project_id' => $risk->project_id, 'number' => $this->next(ProjectIssue::class, $risk->project), 'created_by' => $by->id])->save();
             $risk->forceFill(['status' => 'occurred', 'closed_at' => Carbon::now()])->save();
@@ -98,7 +102,7 @@ final class Governance
             Activity::record('issue.added', $issue, ['severity' => $issue->severity, 'risk_id' => $risk->id], $risk->project);
 
             return $issue;
-        });
+        }, $risk);
         $this->tellOwner($issue, $by, null);
 
         return $issue;
@@ -109,7 +113,7 @@ final class Governance
     {
         $v = $this->validateIssue($project, $data + ['category' => 'other', 'severity' => 'medium', 'priority' => 'medium'], true);
 
-        $issue = DB::transaction(function () use ($project, $by, $v) {
+        $issue = TakeTurns::on($project, function () use ($project, $by, $v) {
             $issue = new ProjectIssue($v);
             $issue->forceFill(['project_id' => $project->id, 'number' => $this->next(ProjectIssue::class, $project), 'status' => 'open', 'created_by' => $by->id])->save();
             Activity::record('issue.added', $issue, ['severity' => $issue->severity], $project);

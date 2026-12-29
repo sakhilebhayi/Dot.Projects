@@ -7,8 +7,8 @@ use App\Models\Project;
 use App\Models\ProjectStatus;
 use App\Models\ProjectTask;
 use App\Models\User;
+use App\Support\TakeTurns;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -102,10 +102,10 @@ final class ProjectStatuses
      */
     public function customise(Project $project, User $by): void
     {
-        if ($this->custom($project)) {
-            return;
-        }
-        DB::transaction(function () use ($project) {
+        TakeTurns::on($project, function () use ($project) {
+            if ($this->custom($project)) {
+                return;
+            }
             $i = 0;
             foreach (self::CATEGORIES as $category => $name) {
                 $s = $project->statuses()->create(['name' => $name, 'category' => $category, 'sort_order' => ++$i]);
@@ -119,17 +119,21 @@ final class ProjectStatuses
 
     public function add(Project $project, User $by, string $name, string $category): ProjectStatus
     {
-        $this->customise($project, $by);
-        $name = $this->name($project, $name);
-        $this->category($category);
-        if ($project->statuses()->count() >= self::MAX) {
-            throw ValidationException::withMessages(['status' => 'A project can have up to '.self::MAX.' statuses.']);
-        }
-        // A new status goes after the last one in its category, so the board keeps its flow.
-        $after = $project->statuses()->get()->filter(fn ($s) => array_search($s->category, array_keys(self::CATEGORIES), true) <= array_search($category, array_keys(self::CATEGORIES), true))->max('sort_order') ?? 0;
-        $project->statuses()->where('sort_order', '>', $after)->increment('sort_order');
-        $status = $project->statuses()->create(['name' => $name, 'category' => $category, 'sort_order' => $after + 1]);
-        Activity::record('workflow.status_added', $project, ['status_id' => $status->id, 'category' => $category], $project);
+        $status = TakeTurns::on($project, function () use ($project, $by, $name, $category) {
+            $this->customise($project, $by);
+            $name = $this->name($project, $name);
+            $this->category($category);
+            if ($project->statuses()->count() >= self::MAX) {
+                throw ValidationException::withMessages(['status' => 'A project can have up to '.self::MAX.' statuses.']);
+            }
+            // A new status goes after the last one in its category, so the board keeps its flow.
+            $after = $project->statuses()->get()->filter(fn ($s) => array_search($s->category, array_keys(self::CATEGORIES), true) <= array_search($category, array_keys(self::CATEGORIES), true))->max('sort_order') ?? 0;
+            $project->statuses()->where('sort_order', '>', $after)->increment('sort_order');
+            $status = $project->statuses()->create(['name' => $name, 'category' => $category, 'sort_order' => $after + 1]);
+            Activity::record('workflow.status_added', $project, ['status_id' => $status->id, 'category' => $category], $project);
+
+            return $status;
+        });
         $project->unsetRelation('statuses');
 
         return $status;
@@ -145,18 +149,16 @@ final class ProjectStatuses
     /** Moves a status one place earlier ($by -1) or later (+1) on the board. */
     public function move(ProjectStatus $status, int $by): void
     {
-        $list = $status->project->statuses()->orderBy('sort_order')->orderBy('id')->get()->values();
-        $at = $list->search(fn ($s) => $s->id === $status->id);
-        $to = $at + ($by < 0 ? -1 : 1);
-        if ($at === false || $to < 0 || $to >= $list->count()) {
-            return;
-        }
-        $other = $list[$to];
-        DB::transaction(function () use ($list, $at, $to, $status, $other) {
+        TakeTurns::on($status->project, function () use ($status, $by) {
+            $list = $status->project->statuses()->orderBy('sort_order')->orderBy('id')->get()->values();
+            $at = $list->search(fn ($s) => $s->id === $status->id);
+            $to = $at + ($by < 0 ? -1 : 1);
+            if ($at === false || $to < 0 || $to >= $list->count()) {
+                return;
+            }
             foreach ($list as $i => $s) {
                 $s->forceFill(['sort_order' => $i === $at ? $to + 1 : ($i === $to ? $at + 1 : $i + 1)])->save();
             }
-            unset($status, $other);
         });
     }
 
@@ -164,19 +166,20 @@ final class ProjectStatuses
     public function remove(ProjectStatus $status, User $by, string $toKey): void
     {
         $project = $status->project;
-        $statuses = $this->for($project);
-        $target = $statuses->firstWhere('key', $toKey);
-        if ($target === null || $target['id'] === $status->id) {
-            throw ValidationException::withMessages(['status' => 'Choose another status for its tasks.']);
-        }
-        $left = $statuses->reject(fn ($s) => $s['id'] === $status->id);
-        if (! $left->contains('category', 'done')) {
-            throw ValidationException::withMessages(['status' => 'Keep at least one status that means done.']);
-        }
-        if ($left->every(fn ($s) => $s['category'] === 'done')) {
-            throw ValidationException::withMessages(['status' => 'Keep at least one status for work that is not done.']);
-        }
-        DB::transaction(function () use ($status, $target, $project) {
+        TakeTurns::on($project, function () use ($status, $toKey, $project) {
+            // Read again now that nobody else can remove one.
+            $statuses = $this->for($project->unsetRelation('statuses'));
+            $target = $statuses->firstWhere('key', $toKey);
+            if ($target === null || $target['id'] === $status->id) {
+                throw ValidationException::withMessages(['status' => 'Choose another status for its tasks.']);
+            }
+            $left = $statuses->reject(fn ($s) => $s['id'] === $status->id);
+            if (! $left->contains('category', 'done')) {
+                throw ValidationException::withMessages(['status' => 'Keep at least one status that means done.']);
+            }
+            if ($left->every(fn ($s) => $s['category'] === 'done')) {
+                throw ValidationException::withMessages(['status' => 'Keep at least one status for work that is not done.']);
+            }
             // Bulk update, not one updateTask() per task (EA-8, M9): completion is stamped where the category changes,
             // then each affected milestone is re-synced once and a closure proposed at most once.
             $moving = $project->tasks()->where('status_id', $status->id);
@@ -195,7 +198,7 @@ final class ProjectStatuses
             ProjectFacts::bump((int) $project->id);
             Activity::record('workflow.status_removed', $project, ['status_id' => $status->id, 'moved' => $count, 'to' => $target['id']], $project);
             $status->delete();
-        });
+        }, $status);
         unset($by);
         $project->unsetRelation('statuses');
     }
@@ -203,7 +206,7 @@ final class ProjectStatuses
     /** Back to the standard five: every task keeps its category; the project's own statuses are removed. */
     public function reset(Project $project, User $by): void
     {
-        DB::transaction(function () use ($project) {
+        TakeTurns::on($project, function () use ($project) {
             $project->tasks()->update(['status_id' => null]);
             $project->statuses()->delete();
             Activity::record('workflow.reset', $project, [], $project);
