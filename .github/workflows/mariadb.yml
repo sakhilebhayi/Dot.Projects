@@ -151,9 +151,11 @@ jobs:
       - name: The application reads what was moved
         run: |
           . ./on-postgres.sh
-          read_it() { php artisan tinker --execute 'echo json_encode([App\Models\User::count(), App\Models\ProjectTask::count(), App\Models\TimeEntry::sum("minutes"), App\Models\CostItem::sum("amount_cents"), App\Models\Project::withoutTeamScope(fn () => App\Models\Project::orderBy("id")->get()->map(fn ($p) => [$p->name, $p->status, (string) $p->due_date, $p->risk_matrix])), App\Models\User::orderBy("id")->first()->name, (string) App\Models\User::orderBy("id")->first()->created_at, (string) App\Models\User::orderBy("id")->first()->updated_at]);'; }
+          read_it() { php artisan tinker --execute 'echo json_encode([App\Models\User::count(), App\Models\ProjectTask::count(), (int) App\Models\TimeEntry::sum("minutes"), (int) App\Models\CostItem::sum("amount_cents"), App\Models\Project::withoutTeamScope(fn () => App\Models\Project::orderBy("id")->get()->map(fn ($p) => [$p->name, $p->status, (string) $p->due_date, $p->risk_matrix])), App\Models\User::orderBy("id")->first()->name, (string) App\Models\User::orderBy("id")->first()->created_at, (string) App\Models\User::orderBy("id")->first()->updated_at]);'; }
           A="$(on_postgres read_it)"; B="$(read_it)"
-          echo "PostgreSQL: ${A:0:300}"; echo "MariaDB:    ${B:0:300}"; [ "$A" = "$B" ] && [[ "$B" == *2026-03-29* ]]
+          echo "PostgreSQL: ${A:0:300}"; echo "MariaDB:    ${B:0:300}"
+          printf '%s' "$A" > before.json; printf '%s' "$B" > after.json; php tests/fixtures/same-answer.php before.json after.json
+          [[ "$B" == *2026-03-29* ]]
           docker exec mariadb mariadb -h127.0.0.1 -uroot -N -e "select table_name, engine, table_collation from information_schema.tables where table_schema = 'projects' and (engine <> 'InnoDB' or table_collation <> 'utf8mb4_unicode_ci')" | tee odd.txt
           [ ! -s odd.txt ]
       - name: Six people change the same thing at once
@@ -194,7 +196,8 @@ jobs:
           sql projects -e "set foreign_key_checks = 0; delete from project_tasks; drop table time_entries"
           restore "$(basename "$COPY")" live
           everything > after.txt; keys > keys-after.txt
-          diff before.txt after.txt | cut -c1-400 | head -20; cmp before.txt after.txt && diff keys-before.txt keys-after.txt
+          diff before.txt after.txt | cut -c1-400 | head -20; cmp before.txt after.txt
+          diff keys-before.txt keys-after.txt
           echo "RESTORED: $(grep -c '^CREATE TABLE' after.txt) tables and $(grep -c '^INSERT INTO' after.txt) rows the same, $(cat keys-after.txt) references"
           echo "== a PostgreSQL copy and half a copy are refused"
           echo x > storage/backups/projects-2026-01-01.dump; if restore projects-2026-01-01.dump scratch; then exit 1; fi
