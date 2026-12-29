@@ -7,6 +7,7 @@ use App\Models\Project;
 use App\Models\Team;
 use App\Models\User;
 use App\Services\Activity;
+use App\Support\TakeTurns;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Laravel\Jetstream\Contracts\DeletesTeams;
@@ -39,7 +40,7 @@ class DeleteUser implements DeletesUsers
 
     public function delete(User $user): void
     {
-        DB::transaction(function () use ($user) {
+        TakeTurns::again(function () use ($user) {
             $this->deleteTeams($user);
             $this->handOverProjects($user);
             $this->forgetQueuedEmails($user);
@@ -53,7 +54,7 @@ class DeleteUser implements DeletesUsers
             } else {
                 $user->delete();
             }
-        });
+        }, $user);
     }
 
     /** Delete the teams and team associations attached to the user. */

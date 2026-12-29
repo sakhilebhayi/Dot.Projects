@@ -5,7 +5,7 @@ namespace App\Actions\Ecosystem;
 use App\Exceptions\ClaimRequired;
 use App\Models\Team;
 use App\Models\User;
-use Illuminate\Support\Facades\DB;
+use App\Support\TakeTurns;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -80,7 +80,7 @@ class ProvisionUserFromInfoDot
     /** A new, verified account with a random password and its personal team. */
     public function create(string $email, string $name, ?string $uuid): User
     {
-        return DB::transaction(function () use ($email, $name, $uuid) {
+        return TakeTurns::again(function () use ($email, $name, $uuid) {
             $user = new User(['name' => Str::limit($name, 255, ''), 'email' => $email, 'password' => Hash::make(Str::random(48))]);
             $user->forceFill(['email_verified_at' => now(), 'infodot_user_uuid' => $uuid])->save();
 

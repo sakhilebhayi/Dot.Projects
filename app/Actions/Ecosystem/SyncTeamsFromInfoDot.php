@@ -6,6 +6,7 @@ use App\Models\Team;
 use App\Models\User;
 use App\Services\Activity;
 use App\Services\MembershipCleanup;
+use App\Support\TakeTurns;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -45,7 +46,7 @@ class SyncTeamsFromInfoDot
         $listed = $companies->filter(fn ($t) => self::admits($t));
         $notEntitled = $companies->keys()->diff($listed->keys())->map(fn ($uuid) => (string) $uuid)->all();
 
-        DB::transaction(function () use ($user, $companies, $listed, $notEntitled, $identity, $followActive) {
+        TakeTurns::again(function () use ($user, $companies, $listed, $notEntitled, $identity, $followActive) {
             foreach ($listed as $uuid => $info) {
                 $this->apply($user, (string) $uuid, $info);
                 $this->forgetCachedTeams($user);
@@ -65,7 +66,7 @@ class SyncTeamsFromInfoDot
             }
 
             $this->leaveCompanyWithoutThePlatform($user, $listed->keys()->all(), $notEntitled);
-        });
+        }, $user);
     }
 
     /**

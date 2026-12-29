@@ -12,6 +12,8 @@ use Throwable;
  * format archive (restorable with pg_restore, selectively if need be) to
  * storage/backups, outside the web root. The newest N dated copies are kept.
  *
+ * On MariaDB the copy is a compressed .sql.gz made and checked by scripts/deploy/mariadb-copy.php, with the same names, labels and rules.
+ *
  * It is a no-op on any other driver, but unlike a silent skip it FAILS
  * (non-zero, message in the scheduler log) when pg_dump is missing or the dump
  * is bad, because a backup that quietly does nothing is worse than none. The
@@ -27,23 +29,26 @@ class BackupPostgresDatabase extends Command
         {--label= : A short word (for example "deploy") that puts the time in the file name, so a second copy the same day never replaces the first}
         {--pg-dump=pg_dump : The pg_dump binary to run}';
 
-    protected $description = 'Dump the PostgreSQL database to storage/backups with pg_dump, keeping the newest N copies.';
+    protected $description = 'Dump the database (PostgreSQL or MariaDB) to storage/backups, keeping the newest N copies.';
 
     public function handle(): int
     {
-        if (config('database.default') !== 'pgsql') {
-            $this->warn('Database connection is not pgsql; nothing to back up.');
+        $default = (string) config('database.default');
+        $mariadb = in_array(config("database.connections.{$default}.driver"), ['mysql', 'mariadb'], true);
+
+        if ($default !== 'pgsql' && ! $mariadb) {
+            $this->warn('Database connection is not pgsql or MariaDB; nothing to back up.');
 
             return self::SUCCESS;
         }
 
-        $connection = (array) config('database.connections.pgsql');
+        $connection = (array) config("database.connections.{$default}");
         $database = (string) ($connection['database'] ?? '');
         $username = (string) ($connection['username'] ?? '');
         $password = (string) ($connection['password'] ?? '');
 
         if ($database === '' || $username === '') {
-            $this->error('PostgreSQL database or username is not configured.');
+            $this->error('The database or username is not configured.');
 
             return self::FAILURE;
         }
@@ -57,9 +62,13 @@ class BackupPostgresDatabase extends Command
         }
 
         $label = trim((string) preg_replace('/[^a-z0-9]+/', '-', strtolower((string) $this->option('label'))), '-');
-        $target = $directory.'/projects-'.now()->format($label === '' ? 'Y-m-d' : 'Y-m-d-His').($label === '' ? '' : '-'.$label).'.dump';
+        $target = $directory.'/projects-'.now()->format($label === '' ? 'Y-m-d' : 'Y-m-d-His').($label === '' ? '' : '-'.$label).($mariadb ? '.sql.gz' : '.dump');
         $partial = $target.'.partial';
         @unlink($partial);
+
+        if ($mariadb) {
+            return $this->mariadb($connection, $directory, $partial, $target, $password);
+        }
 
         $binary = (string) $this->option('pg-dump');
         $process = new Process([
@@ -108,6 +117,39 @@ class BackupPostgresDatabase extends Command
             return $this->failBackup($partial, 'The dump failed pg_restore --list: '.trim($restore->getErrorOutput()), $password);
         }
 
+        return $this->keep($directory, $partial, $target, $password);
+    }
+
+    /**
+     * The password goes in the environment and from there into a file only this user can read, never on the command line.
+     *
+     * @param  array<string, mixed>  $connection
+     */
+    private function mariadb(array $connection, string $directory, string $partial, string $target, string $password): int
+    {
+        $settings = ['OUT' => $partial, 'DEPLOY_PATH' => false, 'DB_CONNECTION' => 'mysql'];
+        foreach (['database', 'username', 'password', 'host', 'port'] as $name) {
+            $settings['DB_'.strtoupper($name)] = (string) ($connection[$name] ?? '');
+        }
+        $settings['DB_SOCKET'] = (string) ($connection['unix_socket'] ?? '');
+        $process = new Process([PHP_BINARY, base_path('scripts/deploy/mariadb-copy.php')], base_path(), $settings);
+        $process->setTimeout(600);
+
+        try {
+            $process->run();
+        } catch (Throwable $e) {
+            return $this->failBackup($partial, 'Could not make the copy: '.$e->getMessage(), $password);
+        }
+
+        if (! $process->isSuccessful() || ! is_file($partial) || filesize($partial) === 0) {
+            return $this->failBackup($partial, trim($process->getErrorOutput() ?: $process->getOutput() ?: 'The copy was not written.'), $password);
+        }
+
+        return $this->keep($directory, $partial, $target, $password);
+    }
+
+    private function keep(string $directory, string $partial, string $target, string $password): int
+    {
         if (! rename($partial, $target)) {
             return $this->failBackup($partial, "Could not move the dump to {$target}.", $password);
         }
@@ -130,7 +172,8 @@ class BackupPostgresDatabase extends Command
 
     private function prune(string $directory, int $keep): void
     {
-        $files = glob($directory.'/projects-*.dump') ?: [];
+        // Copies from before and after the move to MariaDB count together.
+        $files = [...(glob($directory.'/projects-*.dump') ?: []), ...(glob($directory.'/projects-*.sql.gz') ?: [])];
         // Newest first by the date and time in the name; a plain dated (nightly) name counts as the start of its day.
         usort($files, fn (string $a, string $b) => strcmp($this->sortKey($b), $this->sortKey($a)));
 

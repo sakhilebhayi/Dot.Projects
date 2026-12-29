@@ -7,6 +7,7 @@ use App\Models\Project;
 use App\Models\RetentionPolicy;
 use App\Models\Team;
 use App\Models\User;
+use App\Support\TakeTurns;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -49,11 +50,14 @@ final class DataRetention
         if (! isset(self::ACTIVITY_MONTHS[(string) $activityMonths]) || ! isset(self::NOTICE_DAYS[(string) $noticeDays]) || ! isset(self::AUTOMATION_DAYS[(string) $automationDays])) {
             throw ValidationException::withMessages(['retention' => 'Choose one of the periods offered.']);
         }
-        $policy = RetentionPolicy::query()->firstOrNew(['team_id' => $team->id]);
-        $policy->forceFill(['team_id' => $team->id, 'activity_months' => $activityMonths, 'notice_days' => $noticeDays, 'automation_days' => $automationDays, 'updated_by' => $by->id])->save();
-        Activity::record('retention.changed', $policy, ['activity_months' => $activityMonths, 'notice_days' => $noticeDays, 'automation_days' => $automationDays]);
 
-        return $policy;
+        return TakeTurns::on($team, function () use ($team, $by, $activityMonths, $noticeDays, $automationDays) {
+            $policy = RetentionPolicy::query()->firstOrNew(['team_id' => $team->id]);
+            $policy->forceFill(['team_id' => $team->id, 'activity_months' => $activityMonths, 'notice_days' => $noticeDays, 'automation_days' => $automationDays, 'updated_by' => $by->id])->save();
+            Activity::record('retention.changed', $policy, ['activity_months' => $activityMonths, 'notice_days' => $noticeDays, 'automation_days' => $automationDays]);
+
+            return $policy;
+        });
     }
 
     /**

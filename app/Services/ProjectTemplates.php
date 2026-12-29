@@ -14,6 +14,7 @@ use App\Models\Team;
 use App\Models\User;
 use App\Support\Methodologies;
 use App\Support\StarterTemplates;
+use App\Support\TakeTurns;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -115,7 +116,7 @@ final class ProjectTemplates
         $due = $data['due'] ?? (isset($s['days']) ? $start->copy()->addDays((int) $s['days']) : null);
         $methodology = $data['methodology'] ?? $template['methodology'];
 
-        return ProjectFacts::suspended(fn () => DB::transaction(function () use ($team, $by, $template, $s, $start, $due, $methodology, $data) {
+        return ProjectFacts::suspended(fn () => TakeTurns::again(function () use ($team, $by, $template, $s, $start, $due, $methodology, $data) {
             $project = Project::create([
                 'team_id' => $team->id, 'owner_id' => $by->id, 'name' => $data['name'], 'description' => $data['description'] ?? null,
                 'status' => 'planning', 'visibility' => $data['visibility'] ?? 'team', 'start_date' => $start, 'due_date' => $due,

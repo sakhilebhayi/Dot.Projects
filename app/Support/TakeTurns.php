@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Changes to the same thing, one after the other. PostgreSQL lets two people change one project at the same moment, so whoever reads,
+ * Changes to the same thing, one after the other. PostgreSQL and MariaDB let two people change one project at the same moment, so whoever reads,
  * decides and then writes has to hold the project (or dashboard, or person) first. ProjectNumbers takes the same turn.
  *
  * When two changes block each other the database undoes one of them, and that one starts again. A changed model still holds the values of the try

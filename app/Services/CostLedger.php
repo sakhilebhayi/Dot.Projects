@@ -9,6 +9,7 @@ use App\Models\Project;
 use App\Models\ProjectChange;
 use App\Models\User;
 use App\Support\Money;
+use App\Support\TakeTurns;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -39,7 +40,7 @@ final class CostLedger
         }
         $this->assertAmount($budgetCents, 'budget', false);
 
-        return DB::transaction(function () use ($project, $by, $category, $name, $budgetCents, $reason) {
+        return TakeTurns::on($project, function () use ($project, $by, $category, $name, $budgetCents, $reason) {
             $line = new BudgetLine(['category' => $category, 'name' => $name, 'sort_order' => (int) $project->budgetLines()->max('sort_order') + 1]);
             $line->forceFill(['project_id' => $project->id, 'budget_cents' => 0])->save();
             if ($budgetCents !== 0) {
@@ -65,7 +66,7 @@ final class CostLedger
         if ($toCents === $line->budget_cents) {
             throw ValidationException::withMessages(['budget' => 'That is the amount already budgeted.']);
         }
-        DB::transaction(fn () => $this->writeRevision($line, $by, $toCents, $reason, $changeId));
+        TakeTurns::again(fn () => $this->writeRevision($line, $by, $toCents, $reason, $changeId), $line);
         Activity::record('budget.revised', $line->project, ['change_id' => $changeId]);
     }
 

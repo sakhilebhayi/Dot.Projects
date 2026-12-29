@@ -8,9 +8,9 @@ use App\Models\ProjectDecision;
 use App\Models\User;
 use App\Notifications\GovernanceNotification;
 use App\Support\ProjectNumbers;
+use App\Support\TakeTurns;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -36,7 +36,7 @@ final class ChangeControl
     {
         $v = $this->validateChange($data + ['kind' => 'scope'], true);
 
-        return DB::transaction(function () use ($project, $by, $v) {
+        return TakeTurns::on($project, function () use ($project, $by, $v) {
             $change = new ProjectChange($v);
             $change->forceFill(['project_id' => $project->id, 'number' => $this->next(ProjectChange::class, $project), 'status' => 'draft', 'requested_by' => $by->id])->save();
             Activity::record('change.added', $change, ['kind' => $change->kind], $project);
@@ -107,7 +107,7 @@ final class ChangeControl
             throw ValidationException::withMessages(['decision' => 'Keep the note under 5000 characters.']);
         }
 
-        DB::transaction(function () use ($change, $by, $approve, $note) {
+        TakeTurns::on($change->project, function () use ($change, $by, $approve, $note) {
             // Claim the decision with a conditional update: two overlapping calls (a double submit, two tabs, a retry) cannot both
             // pass the check above on a stale copy, so a recorded rejection is never silently overturned (EA-8d).
             $claimed = ProjectChange::query()->whereKey($change->id)->where('status', 'submitted')
@@ -186,7 +186,7 @@ final class ChangeControl
             throw ValidationException::withMessages(['outcome' => 'Say what was decided.']);
         }
 
-        return DB::transaction(function () use ($project, $by, $v, $decidedAlready) {
+        return TakeTurns::on($project, function () use ($project, $by, $v, $decidedAlready) {
             $d = new ProjectDecision($v);
             $d->forceFill(['project_id' => $project->id, 'number' => $this->next(ProjectDecision::class, $project), 'status' => $decidedAlready ? 'decided' : 'proposed', 'created_by' => $by->id]
                 + ($decidedAlready ? ['decided_by' => $by->id, 'decided_on' => Carbon::today()] : []))->save();

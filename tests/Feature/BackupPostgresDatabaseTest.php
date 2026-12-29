@@ -175,6 +175,19 @@ class BackupPostgresDatabaseTest extends TestCase
             ->assertSuccessful();
     }
 
+    public function test_on_mariadb_a_copy_that_cannot_be_made_fails_loudly_and_leaves_nothing(): void
+    {
+        config()->set('database.default', 'mysql');
+        config()->set('database.connections.mysql', ['driver' => 'mysql', 'host' => '127.0.0.1', 'port' => '1', 'database' => 'test_database', 'username' => 'test_user', 'password' => $this->secret]);
+
+        $this->artisan('projects:backup-database', ['--label' => 'deploy'])
+            ->expectsOutputToContain('the copy failed')
+            ->doesntExpectOutputToContain($this->secret)
+            ->assertFailed();
+
+        $this->assertSame([], glob($this->dir.'/backups/{,.}*[!.]', GLOB_BRACE) ?: []);
+    }
+
     public function test_it_is_scheduled_nightly_at_0245(): void
     {
         // routes/console.php is only read once a console command has run.
