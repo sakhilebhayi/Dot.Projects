@@ -9,8 +9,8 @@ use App\Models\ProjectGate;
 use App\Models\User;
 use App\Notifications\GovernanceNotification;
 use App\Support\ProjectNumbers;
+use App\Support\TakeTurns;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -37,7 +37,7 @@ final class Gates
         $v = $this->validate($project, $data, true);
         $checks = $template !== null && isset(self::TEMPLATES[$template]) ? self::TEMPLATES[$template]['checks'] : [];
 
-        $gate = DB::transaction(function () use ($project, $by, $v, $checks) {
+        $gate = TakeTurns::on($project, function () use ($project, $by, $v, $checks) {
             $gate = new ProjectGate($v);
             $gate->forceFill(['project_id' => $project->id, 'number' => ProjectNumbers::next(ProjectGate::class, (int) $project->id), 'status' => 'pending', 'created_by' => $by->id])->save();
             foreach ($checks as $i => $body) {
@@ -130,14 +130,18 @@ final class Gates
             throw ValidationException::withMessages(['decision' => $error]);
         }
 
-        DB::transaction(function () use ($gate, $by, $outcome, $note) {
+        TakeTurns::on($gate->project, function () use ($gate, $by, $outcome, $note) {
+            // Two answers at once: the second finds the gate decided, so there is one decision on record.
+            if (! ProjectGate::query()->whereKey($gate->id)->where('status', 'pending')->exists()) {
+                throw ValidationException::withMessages(['decision' => 'This gate was decided a moment ago. Reload to see the decision.']);
+            }
             $verb = ['passed' => 'passed', 'conditional' => 'passed with conditions', 'held' => 'held'][$outcome];
             $decision = new ProjectDecision(['title' => $gate->ref().' '.$gate->title.' '.$verb, 'context' => $gate->purpose, 'outcome' => $note !== '' ? $note : 'Every check met; passed.']);
             $decision->forceFill(['project_id' => $gate->project_id, 'number' => ProjectNumbers::next(ProjectDecision::class, (int) $gate->project_id), 'status' => 'decided', 'decided_by' => $by->id, 'decided_on' => Carbon::today(), 'created_by' => $by->id])->save();
             $gate->forceFill(['status' => $outcome, 'decision_note' => $note !== '' ? $note : null, 'decided_by' => $by->id, 'decided_at' => Carbon::now(), 'decision_id' => $decision->id])->save();
             Activity::record('gate.'.$outcome, $gate, ['decision_id' => $decision->id], $gate->project);
             Activity::record('decision.recorded', $decision, ['gate_id' => $gate->id], $gate->project);
-        });
+        }, $gate);
     }
 
     /** A held gate is put forward again once its reasons are dealt with. */

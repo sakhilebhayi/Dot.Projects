@@ -10,10 +10,10 @@ use App\Models\Timesheet;
 use App\Models\User;
 use App\Notifications\GovernanceNotification;
 use App\Support\Duration;
+use App\Support\TakeTurns;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -38,13 +38,17 @@ final class TimeTracking
         $task = $this->task($project, $data['task_id'] ?? null);
         $date = $this->date($data['work_date']);
         $minutes = $this->minutes($data['minutes'] ?? null);
-        $this->assertWeekOpen($by, $project->team, $date);
-        $this->assertDayRoom($by, $project->team_id, $date, $minutes, null);
 
-        $e = new TimeEntry(['project_id' => $project->id, 'task_id' => $task?->id, 'work_date' => $date, 'minutes' => $minutes, 'note' => $this->note($data['note'] ?? null), 'billable' => (bool) ($data['billable'] ?? false)]);
-        $e->forceFill(['team_id' => $project->team_id, 'user_id' => $by->id])->save();
+        // One entry at a time for each person: two at once could each fit in the day and be too much together.
+        return TakeTurns::on($by, function () use ($by, $project, $task, $date, $minutes, $data) {
+            $this->assertWeekOpen($by, $project->team, $date);
+            $this->assertDayRoom($by, $project->team_id, $date, $minutes, null);
 
-        return $e;
+            $e = new TimeEntry(['project_id' => $project->id, 'task_id' => $task?->id, 'work_date' => $date, 'minutes' => $minutes, 'note' => $this->note($data['note'] ?? null), 'billable' => (bool) ($data['billable'] ?? false)]);
+            $e->forceFill(['team_id' => $project->team_id, 'user_id' => $by->id])->save();
+
+            return $e;
+        });
     }
 
     /** @param array{task_id?: int|null, work_date?: string, minutes?: int|null, note?: string|null, billable?: bool} $data */
@@ -57,12 +61,14 @@ final class TimeTracking
         $this->assertWeekOpen($by, $e->project->team, $e->work_date);
         $date = array_key_exists('work_date', $data) ? $this->date($data['work_date']) : $e->work_date;
         $minutes = array_key_exists('minutes', $data) ? $this->minutes($data['minutes']) : (int) $e->minutes;
-        $this->assertWeekOpen($by, $e->project->team, $date);
-        $this->assertDayRoom($by, $e->team_id, $date, $minutes, $e->id);
-        $task = array_key_exists('task_id', $data) ? $this->task($e->project, $data['task_id']) : $e->task;
-        $e->fill(['work_date' => $date, 'minutes' => $minutes, 'task_id' => $task?->id]
-            + (array_key_exists('note', $data) ? ['note' => $this->note($data['note'])] : [])
-            + (array_key_exists('billable', $data) ? ['billable' => (bool) $data['billable']] : []))->save();
+        TakeTurns::on($by, function () use ($e, $by, $data, $date, $minutes) {
+            $this->assertWeekOpen($by, $e->project->team, $date);
+            $this->assertDayRoom($by, $e->team_id, $date, $minutes, $e->id);
+            $task = array_key_exists('task_id', $data) ? $this->task($e->project, $data['task_id']) : $e->task;
+            $e->fill(['work_date' => $date, 'minutes' => $minutes, 'task_id' => $task?->id]
+                + (array_key_exists('note', $data) ? ['note' => $this->note($data['note'])] : [])
+                + (array_key_exists('billable', $data) ? ['billable' => (bool) $data['billable']] : []))->save();
+        }, $e);
     }
 
     public function delete(TimeEntry $e, User $by): void
@@ -80,7 +86,7 @@ final class TimeTracking
         $this->assertWeekOpen($by, $project->team, Carbon::today());
 
         try {
-            return DB::transaction(function () use ($by, $project, $task, $note, $billable) {
+            return TakeTurns::again(function () use ($by, $project, $task, $note, $billable) {
                 $running = $this->running($by);
                 if ($running !== null) {
                     $this->stop($by);
@@ -121,8 +127,14 @@ final class TimeTracking
         $monday = self::weekStart($day)->toDateString();
 
         // Matched by date, not by the stored value, which some databases keep with a time.
-        return Timesheet::query()->where('team_id', $team->id)->where('user_id', $user->id)->whereDate('week_start', $monday)->first()
-            ?? Timesheet::query()->create(['team_id' => $team->id, 'user_id' => $user->id, 'week_start' => $monday]);
+        $kept = fn () => Timesheet::query()->where('team_id', $team->id)->where('user_id', $user->id)->whereDate('week_start', $monday)->first();
+
+        try {
+            return $kept() ?? Timesheet::query()->withSavepointIfNeeded(fn () => Timesheet::query()->create(['team_id' => $team->id, 'user_id' => $user->id, 'week_start' => $monday]));
+        } catch (UniqueConstraintViolationException $violation) {
+            // Two windows opened the week at the same moment.
+            return $kept() ?? throw $violation;
+        }
     }
 
     /**
