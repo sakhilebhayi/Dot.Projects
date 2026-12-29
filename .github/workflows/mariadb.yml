@@ -177,9 +177,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           sql() { docker exec -i mariadb mariadb -h127.0.0.1 -uroot --default-character-set=utf8mb4 "$@"; }
-          sums() { for t in $(sql -N -e "select table_name from information_schema.tables where table_schema = 'projects' order by 1"); do sql -N projects -e "checksum table \`$t\`"; done; }
+          # Every table and every row as text. CHECKSUM TABLE is not used: it also counts how a generated column happens to lie in memory.
+          everything() { docker exec mariadb mariadb-dump -h127.0.0.1 -uroot --default-character-set=utf8mb4 --single-transaction --skip-extended-insert --order-by-primary --skip-comments projects; }
           keys() { sql -N -e "select count(*) from information_schema.referential_constraints where constraint_schema = 'projects'"; }
-          sums > before.txt; keys > keys-before.txt; [ "$(wc -l < before.txt)" -ge 60 ]
+          everything > before.txt; keys > keys-before.txt; [ "$(grep -c '^CREATE TABLE' before.txt)" -ge 60 ]; [ "$(grep -c '^INSERT INTO' before.txt)" -ge 5000 ]
           php artisan projects:backup-database --label=deploy
           COPY="$(ls storage/backups/projects-*-deploy.sql.gz)"; ls -l storage/backups
           if DB_USERNAME=nobody php artisan projects:backup-database --label=bad; then echo "::error::a failed copy said it succeeded"; exit 1; fi
@@ -192,10 +193,10 @@ jobs:
           echo "== over the live one, after losing rows and a whole table"
           sql projects -e "set foreign_key_checks = 0; delete from project_tasks; drop table time_entries"
           restore "$(basename "$COPY")" live
-          sums > after.txt; keys > keys-after.txt
-          diff before.txt after.txt && diff keys-before.txt keys-after.txt
-          echo "RESTORED: $(wc -l < after.txt) tables the same, $(cat keys-after.txt) references"
+          everything > after.txt; keys > keys-after.txt
+          diff before.txt after.txt | cut -c1-400 | head -20; cmp before.txt after.txt && diff keys-before.txt keys-after.txt
+          echo "RESTORED: $(grep -c '^CREATE TABLE' after.txt) tables and $(grep -c '^INSERT INTO' after.txt) rows the same, $(cat keys-after.txt) references"
           echo "== a PostgreSQL copy and half a copy are refused"
           echo x > storage/backups/projects-2026-01-01.dump; if restore projects-2026-01-01.dump scratch; then exit 1; fi
           head -c 2000 "$COPY" > storage/backups/projects-2026-01-02.sql.gz; if restore projects-2026-01-02.sql.gz scratch; then exit 1; fi
-          sums | diff before.txt - && echo "nothing changed"
+          everything | cmp before.txt - && echo "nothing changed"
