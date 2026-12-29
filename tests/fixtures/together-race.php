@@ -32,6 +32,11 @@ use Symfony\Component\Process\Process;
 
 require __DIR__.'/../../vendor/autoload.php';
 (require __DIR__.'/../../bootstrap/app.php')->make(Kernel::class)->bootstrap();
+// Laravel shows an error it was not expecting and then ends with success: here that has to count as a failure.
+set_exception_handler(function (Throwable $e): void {
+    fwrite(STDERR, 'FAIL '.$e::class.': '.$e->getMessage().' at '.$e->getFile().':'.$e->getLine()."\n");
+    exit(1);
+});
 app()->isProduction() && exit('never in production');
 // SQLite then lets one writer in at a time and the others wait, so the script can be tried without a server.
 config(['database.connections.sqlite.transaction_mode' => 'IMMEDIATE', 'database.connections.sqlite.busy_timeout' => 20000]);
