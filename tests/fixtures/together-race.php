@@ -108,7 +108,7 @@ $say = function (string $what, int $round, bool $ok, array $said, string $found,
 };
 
 for ($round = 1; $round <= 2; $round++) {
-    $owner = User::factory()->withPersonalTeam()->create();
+    $owner = User::factory()->withPersonalTeam()->create(['email' => 'race-'.str()->uuid().'@example.test']);
     $team = Team::query()->forceCreate(['user_id' => $owner->id, 'name' => 'Race', 'personal_team' => false, 'infodot_team_uuid' => (string) str()->uuid()]);
     $owner->forceFill(['current_team_id' => $team->id, 'infodot_user_uuid' => (string) str()->uuid()])->save();
     Auth::setUser($owner->fresh());

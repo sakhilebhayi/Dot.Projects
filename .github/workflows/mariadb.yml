@@ -120,6 +120,18 @@ jobs:
           SQL
       - name: The same tables in MariaDB
         run: php artisan migrate --force
+      # Table and column names only. scripts/database/check-postgres-fits.php compares a PostgreSQL database with this list.
+      - name: The rules of the tables, as MariaDB made them, and whether every row fits
+        run: |
+          docker exec mariadb mariadb -h127.0.0.1 -uroot -N -B -e "
+            select 'RULE', 'column', table_name, column_name, column_type, is_nullable, ifnull(collation_name, '') from information_schema.columns where table_schema = 'projects' order by table_name, ordinal_position;
+            select 'RULE', 'json', table_name, constraint_name from information_schema.check_constraints where constraint_schema = 'projects' and check_clause like 'json_valid%';
+            select 'RULE', 'unique', table_name, index_name, group_concat(column_name order by seq_in_index) from information_schema.statistics where table_schema = 'projects' and non_unique = 0 group by table_name, index_name;" | tee rules.tsv
+          php scripts/database/check-postgres-fits.php < rules.tsv
+          # It has to notice what does not fit, and to change nothing.
+          misfit() { if sed -E "$1" rules.tsv | php scripts/database/check-postgres-fits.php > misfit.txt; then echo "::error::not noticed: $1"; exit 1; fi; grep "$2" misfit.txt; }
+          misfit 's/(users\tname\t)varchar\(255\)/\1varchar(3)/' 'users.name: too long'
+          misfit 's/(users\tcreated_at\t)timestamp/\1tinyint(4)/' 'users.created_at: not a whole number'
       - name: Copy and compare
         run: |
           pg_dump -h 127.0.0.1 -U postgres --restrict-key=same projects 2>/dev/null > before.sql || pg_dump -h 127.0.0.1 -U postgres projects | grep -v '^.\(un\)\?restrict ' > before.sql
@@ -144,6 +156,8 @@ jobs:
           psql -h 127.0.0.1 -U postgres projects -c "insert into users (name, email, password) select 'Two', 'LOAD1@example.test', password from users limit 1"
           docker exec mariadb mariadb -h127.0.0.1 -uroot -e "create database clash"
           DB_DATABASE=clash php artisan migrate --force > /dev/null
+          if php scripts/database/check-postgres-fits.php < rules.tsv > fits.txt; then echo "::error::the check did not see two addresses that are the same here"; exit 1; fi
+          grep 'users.email: the same as another row' fits.txt; ! grep -qi 'load1' fits.txt
           if DB_DATABASE=clash php scripts/database/copy-postgres-to-mariadb.php 2> said.txt; then echo "::error::two addresses that are the same here were copied"; exit 1; fi
           cat said.txt; ! grep -qi 'load1' said.txt
           [ "$(docker exec mariadb mariadb -h127.0.0.1 -uroot -N clash -e 'select (select count(*) from teams) + (select count(*) from projects) + (select count(*) from users)')" = 0 ]
