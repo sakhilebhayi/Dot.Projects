@@ -11,6 +11,12 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <title>Dot.Projects: plan, run and report on your projects</title>
         <meta name="description" content="Plan projects in milestones and tasks, follow the work on a board, schedule or calendar, keep track of risks, changes, time and cost, and report on every project from one place.">
+        <meta property="og:type" content="website">
+        <meta property="og:site_name" content="Dot.Projects">
+        <meta property="og:title" content="Dot.Projects: plan, run and report on your projects">
+        <meta property="og:description" content="Plan projects in milestones and tasks, follow the work on a board, schedule or calendar, keep track of risks, changes, time and cost, and report on every project from one place.">
+        <meta property="og:url" content="{{ url('/') }}">
+        @include('partials.share-image')
 
         <!-- Favicon -->
         <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('favicon-32x32.png') }}">
